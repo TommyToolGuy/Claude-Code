@@ -1,26 +1,76 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/*
+ * Smile 702 design system tokens.
+ * Every color, radius and shadow used on the site and in the dashboards
+ * comes from here, so the brand can be adjusted in one place.
+ */
+@theme {
+  --font-sans: "Manrope Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --color-navy: #173b63;
+  --color-navy-900: #0f2846;
+  --color-navy-700: #1e4a79;
+  --color-brand: #2678a9;
+  --color-brand-600: #1f6590;
+  --color-brand-100: #d3e6f4;
+  --color-sky: #e8f2fa;
+  --color-sky-50: #f4f9fd;
+  --color-ink: #333b45;
+  --color-ink-muted: #5a6573;
+  --color-line: #d9e4ee;
+  --color-teal: #35afa0;
+  --color-teal-700: #1f7d72;
+  --color-teal-100: #d7f0ec;
+  --color-danger: #b42318;
+  --color-warning-bg: #fff6e5;
+  --color-warning: #8a5a00;
+
+  --radius-card: 1.25rem;
+  --radius-field: 999px;
+
+  --shadow-card: 0 1px 2px rgb(23 59 99 / 0.06), 0 8px 24px -12px rgb(23 59 99 / 0.18);
+  --shadow-card-hover: 0 2px 4px rgb(23 59 99 / 0.08), 0 18px 40px -16px rgb(23 59 99 / 0.28);
+  --shadow-field: 0 10px 30px -12px rgb(23 59 99 / 0.35);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: #ffffff;
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-feature-settings: "ss01", "cv11";
+  }
+  h1, h2, h3, h4 {
+    color: var(--color-navy);
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-teal);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+    }
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@keyframes accordion-down {
+  from { height: 0; }
+  to { height: var(--radix-accordion-content-height); }
+}
+@keyframes accordion-up {
+  from { height: var(--radix-accordion-content-height); }
+  to { height: 0; }
 }
