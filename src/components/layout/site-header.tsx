@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -12,7 +12,6 @@ import { mainNav, siteConfig } from "@/config/site";
 import { cn } from "@/lib/utils";
 
 export function SiteHeader() {
-  const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
@@ -22,8 +21,6 @@ export function SiteHeader() {
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
-
-  const isActive = (href: string) => !href.includes("#") && (href === "/" ? pathname === "/" : pathname.startsWith(href));
 
   return (
     <header
@@ -36,22 +33,9 @@ export function SiteHeader() {
         <Logo />
 
         <nav aria-label="Main" className="hidden lg:block">
-          <ul className="flex items-center gap-1">
-            {mainNav.map((item) => (
-              <li key={item.href}>
-                <Link
-                  href={item.href}
-                  aria-current={isActive(item.href) ? "page" : undefined}
-                  className={cn(
-                    "rounded-full px-4 py-2 text-[0.95rem] font-semibold text-ink transition-colors hover:bg-sky hover:text-navy",
-                    isActive(item.href) && "bg-sky text-navy",
-                  )}
-                >
-                  {item.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <Suspense fallback={<DesktopLinks pathname={null} />}>
+            <DesktopLinksWithPath />
+          </Suspense>
         </nav>
 
         <div className="hidden items-center gap-3 lg:flex">
@@ -83,23 +67,9 @@ export function SiteHeader() {
                 </Dialog.Close>
               </div>
               <nav aria-label="Mobile" className="mt-8">
-                <ul className="space-y-1">
-                  {[...mainNav, { label: "For Dentists", href: "/for-dentists" }].map((item) => (
-                    <li key={item.href}>
-                      <Link
-                        href={item.href}
-                        onClick={() => setOpen(false)}
-                        aria-current={isActive(item.href) ? "page" : undefined}
-                        className={cn(
-                          "block rounded-xl px-4 py-3 text-lg font-semibold text-navy hover:bg-sky",
-                          isActive(item.href) && "bg-sky",
-                        )}
-                      >
-                        {item.label}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
+                <Suspense fallback={<MobileLinks pathname={null} onNavigate={() => setOpen(false)} />}>
+                  <MobileLinksWithPath onNavigate={() => setOpen(false)} />
+                </Suspense>
               </nav>
               <div className="mt-auto space-y-3">
                 <Button asChild size="lg" className="w-full">
@@ -118,5 +88,68 @@ export function SiteHeader() {
         </Dialog.Root>
       </Container>
     </header>
+  );
+}
+
+/**
+ * Nav links. Reading the current address (to highlight the active page) is
+ * wrapped in Suspense so pages that load data at request time can still stream.
+ */
+function isActive(pathname: string | null, href: string) {
+  if (!pathname || href.includes("#")) return false;
+  return href === "/" ? pathname === "/" : pathname.startsWith(href);
+}
+
+function DesktopLinksWithPath() {
+  return <DesktopLinks pathname={usePathname()} />;
+}
+
+function DesktopLinks({ pathname }: { pathname: string | null }) {
+  return (
+    <ul className="flex items-center gap-1">
+      {mainNav.map((item) => {
+        const active = isActive(pathname, item.href);
+        return (
+          <li key={item.href}>
+            <Link
+              href={item.href}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "rounded-full px-4 py-2 text-[0.95rem] font-semibold text-ink transition-colors hover:bg-sky hover:text-navy",
+                active && "bg-sky text-navy",
+              )}
+            >
+              {item.label}
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function MobileLinksWithPath({ onNavigate }: { onNavigate: () => void }) {
+  return <MobileLinks pathname={usePathname()} onNavigate={onNavigate} />;
+}
+
+function MobileLinks({ pathname, onNavigate }: { pathname: string | null; onNavigate: () => void }) {
+  return (
+    <ul className="space-y-1">
+      {[...mainNav, { label: "For Dentists", href: "/for-dentists" }].map((item) => {
+        const active = isActive(pathname, item.href);
+        return (
+          <li key={item.href}>
+            <Link
+              href={item.href}
+              onClick={onNavigate}
+              aria-current={active ? "page" : undefined}
+              className={cn("block rounded-xl px-4 py-3 text-lg font-semibold text-navy hover:bg-sky", active && "bg-sky")}
+            >
+              {item.label}
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

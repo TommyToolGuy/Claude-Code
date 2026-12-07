@@ -1,0 +1,16 @@
+# Local development database. Start it with:  docker compose up -d
+# Fictional development data only. Never point this at real patient data.
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: smile702
+      POSTGRES_PASSWORD: devpassword
+      POSTGRES_DB: smile702
+    ports:
+      - "5432:5432"
+    volumes:
+      - smile702-db:/var/lib/postgresql/data
+volumes:
+  smile702-db:

@@ -40,6 +40,7 @@ export const footerNav: { heading: string; links: NavItem[] }[] = [
     heading: "Patients",
     links: [
       { label: "Find a Dentist", href: "/find-a-dentist" },
+      { label: "Browse Dentists", href: "/dentists" },
       { label: "How It Works", href: "/how-it-works" },
       { label: "Dental Services", href: "/#services" },
       { label: "Questions & Answers", href: "/how-it-works#faq" },

@@ -4,20 +4,22 @@ A free-for-patients service that connects people in Las Vegas and Henderson with
 
 ## Run it on your computer
 
-1. Install Node.js 22 or newer from https://nodejs.org.
+1. Install Node.js 22 or newer from https://nodejs.org, and Docker Desktop from https://www.docker.com/products/docker-desktop.
 2. In this folder, run `npm install` (one time).
-3. Copy `.env.example` to `.env.local`.
-4. Run `npm run dev` and open http://localhost:3000.
+3. Copy `.env.example` to `.env` (the database line already matches the local database).
+4. Start the database: `docker compose up -d`
+5. Create the tables and load fictional sample practices: `npm run db:migrate` then `npm run db:seed`
+6. Run `npm run dev` and open http://localhost:3000. Try http://localhost:3000/dentists?zip=89052
 
-Other commands: `npm run build` (production build), `npm run lint` (code checks).
+Other commands: `npm run build` (production build), `npm run lint` (code checks), `npm test` (automated tests). See `docs/DATABASE.md` for database commands.
 
 ## Build phases
 
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Next.js app, design system, header/footer, Homepage, How It Works | Done |
-| 2 | Database, schema, migrations, sample data, dentist profiles, location search | Next |
-| 3 | Patient intake wizard, referrals, matching engine, search results | |
+| 2 | Database, schema, migrations, sample data, dentist profiles, location search | Done |
+| 3 | Patient intake wizard, referrals, matching engine, search results | Next |
 | 4 | Dentist registration, dashboard, verification, referral management | |
 | 5 | Admin dashboard, roles, analytics, subscriptions | |
 | 6 | Integrations, notifications, security controls, consent workflows | |

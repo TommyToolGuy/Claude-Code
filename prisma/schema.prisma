@@ -1,0 +1,661 @@
+// Smile 702 database schema
+//
+// Plain-English guide:
+// - A "dentist" row is a dental PRACTICE (the business that signs up).
+//   The individual licensed dentists who work there are "practice_providers".
+// - Patient identity (name, email, phone) lives only in "patients".
+//   Search and matching records ("referrals") hold the request details
+//   (ZIP, service, timing, insurance) and point to the patient separately,
+//   so most of the system never needs to touch identity data.
+// - Anything a practice tells us (insurance, availability, credentials)
+//   carries a verification status and date so unverified data can be labeled.
+// - Every table has created_at / updated_at timestamps.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────────── Enums ─────────────────────────────
+
+enum UserRole {
+  PATIENT
+  DENTIST
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  INVITED
+  SUSPENDED
+  DEACTIVATED
+}
+
+enum PracticeMemberRole {
+  OWNER
+  MANAGER
+  STAFF
+}
+
+enum VerificationStatus {
+  UNVERIFIED // submitted by the practice, not checked yet
+  PENDING // under review by an admin
+  VERIFIED // checked against an official source
+  REJECTED
+}
+
+enum PracticeStatus {
+  DRAFT // registration started
+  PENDING_REVIEW // waiting for admin approval
+  ACTIVE // visible and eligible for matching (if verified)
+  PAUSED // practice paused new referrals
+  SUSPENDED // suspended by an admin
+  ARCHIVED
+}
+
+enum AvailabilityStatus {
+  UNKNOWN // never confirmed: show nothing about availability
+  ACCEPTING_NEW_PATIENTS
+  LIMITED
+  NOT_ACCEPTING
+}
+
+enum InsurancePlanType {
+  PPO
+  HMO
+  DHMO
+  MEDICAID
+  MEDICARE_ADVANTAGE
+  INDEMNITY
+  DISCOUNT_PLAN
+  OTHER
+}
+
+enum InsuranceParticipation {
+  IN_NETWORK
+  OUT_OF_NETWORK_ACCEPTED // practice files claims but is not in network
+}
+
+enum Urgency {
+  EMERGENCY // today if possible
+  THIS_WEEK
+  NEXT_FEW_WEEKS
+  FLEXIBLE
+}
+
+enum PaymentPreference {
+  INSURANCE
+  SELF_PAY
+  IN_OFFICE_MEMBERSHIP
+  NOT_SURE
+}
+
+enum ReferralMode {
+  EXCLUSIVE // one practice at a time (default)
+  MULTIPLE // several practices, only with the patient's permission
+  DIRECT // patient contacts the practice themselves
+}
+
+enum ReferralStatus {
+  DRAFT
+  SUBMITTED
+  MATCHING
+  SENT_TO_PRACTICE
+  ACCEPTED
+  DECLINED_ALL
+  APPOINTMENT_SCHEDULED
+  COMPLETED
+  CANCELLED
+  EXPIRED
+  NO_MATCH
+}
+
+enum MatchStatus {
+  PROPOSED // produced by the matching engine
+  OFFERED // sent to the practice
+  ACCEPTED
+  DECLINED
+  EXPIRED
+  WITHDRAWN
+}
+
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  UNPAID
+  CANCELED
+  INCOMPLETE
+}
+
+enum ReviewStatus {
+  PENDING
+  PUBLISHED
+  REJECTED
+}
+
+enum NotificationChannel {
+  EMAIL
+  SMS
+  IN_APP
+}
+
+enum NotificationStatus {
+  QUEUED
+  SENT
+  FAILED
+  READ
+}
+
+enum ConsentType {
+  TERMS_OF_SERVICE
+  PRIVACY_POLICY
+  SHARE_WITH_PRACTICE // share identity + request with one named practice
+  SHARE_WITH_MULTIPLE_PRACTICES
+  CONTACT_BY_EMAIL
+  CONTACT_BY_SMS
+  CONTACT_BY_PHONE
+}
+
+// ───────────────────────────── Users & roles ─────────────────────────────
+
+model User {
+  id          String     @id @default(cuid())
+  email       String     @unique
+  role        UserRole
+  status      UserStatus @default(ACTIVE)
+  authSubject String?    @unique @map("auth_subject") // ID from the sign-in provider (e.g. Cognito "sub")
+  firstName   String?    @map("first_name")
+  lastName    String?    @map("last_name")
+  lastLoginAt DateTime?  @map("last_login_at")
+  createdAt   DateTime   @default(now()) @map("created_at")
+  updatedAt   DateTime   @updatedAt @map("updated_at")
+
+  patient         Patient?
+  practiceMembers PracticeMember[]
+  referralEvents  ReferralEvent[]
+  notifications   Notification[]
+  auditLogs       AuditLog[]
+  matchingConfigs MatchingConfig[]
+
+  @@index([role, status])
+  @@map("users")
+}
+
+/// Identity data for a person requesting care. Kept separate from referrals.
+model Patient {
+  id                 String    @id @default(cuid())
+  userId             String?   @unique @map("user_id") // optional: patients don't need an account
+  firstName          String    @map("first_name")
+  lastName           String    @map("last_name")
+  email              String?
+  phone              String?
+  preferredContact   String?   @map("preferred_contact") // "email" | "phone" | "sms"
+  zip                String?
+  dataRetentionUntil DateTime? @map("data_retention_until") // when identity data is scheduled for deletion
+  deletedAt          DateTime? @map("deleted_at")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+
+  user           User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  referrals      Referral[]
+  consentRecords ConsentRecord[]
+
+  @@index([email])
+  @@map("patients")
+}
+
+// ───────────────────────────── Practices ─────────────────────────────
+
+/// A dental practice (business). Spec name: "dentists".
+model Dentist {
+  id                      String             @id @default(cuid())
+  slug                    String             @unique
+  practiceName            String             @map("practice_name")
+  legalName               String?            @map("legal_name")
+  description             String?
+  website                 String?
+  email                   String?
+  phone                   String?
+  logoUrl                 String?            @map("logo_url")
+  status                  PracticeStatus     @default(DRAFT)
+  verificationStatus      VerificationStatus @default(UNVERIFIED) @map("verification_status")
+  verifiedAt              DateTime?          @map("verified_at")
+  verificationNotes       String?            @map("verification_notes")
+  acceptsSelfPay          Boolean?           @map("accepts_self_pay") // null = not confirmed
+  offersMembershipPlan    Boolean?           @map("offers_membership_plan")
+  languages               String[]           @default([])
+  // How many new referrals the practice wants per month. Set by the practice
+  // (their capacity), never tied to how much they pay.
+  monthlyReferralCapacity Int?               @map("monthly_referral_capacity")
+  isSampleData            Boolean            @default(false) @map("is_sample_data") // fictional development data
+  createdAt               DateTime           @default(now()) @map("created_at")
+  updatedAt               DateTime           @updatedAt @map("updated_at")
+
+  members        PracticeMember[]
+  providers      PracticeProvider[]
+  locations      DentistLocation[]
+  services       DentistService[]
+  insurance      DentistInsurance[]
+  matches        ReferralMatch[]
+  subscriptions  Subscription[]
+  reviews        Review[]
+  consentRecords ConsentRecord[]
+
+  @@index([status, verificationStatus])
+  @@map("dentists")
+}
+
+/// Which user accounts can manage which practice.
+model PracticeMember {
+  id        String             @id @default(cuid())
+  dentistId String             @map("dentist_id")
+  userId    String             @map("user_id")
+  role      PracticeMemberRole @default(STAFF)
+  createdAt DateTime           @default(now()) @map("created_at")
+  updatedAt DateTime           @updatedAt @map("updated_at")
+
+  dentist Dentist @relation(fields: [dentistId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([dentistId, userId])
+  @@index([userId])
+  @@map("practice_members")
+}
+
+/// An individual licensed dentist at a practice, with credentials.
+model PracticeProvider {
+  id                 String             @id @default(cuid())
+  dentistId          String             @map("dentist_id")
+  fullName           String             @map("full_name")
+  credentials        String? // e.g. "DDS", "DMD"
+  specialty          String?
+  bio                String?
+  photoUrl           String?            @map("photo_url")
+  licenseNumber      String?            @map("license_number")
+  licenseState       String             @default("NV") @map("license_state")
+  licenseExpiresAt   DateTime?          @map("license_expires_at")
+  verificationStatus VerificationStatus @default(UNVERIFIED) @map("verification_status")
+  verifiedAt         DateTime?          @map("verified_at")
+  verificationSource String?            @map("verification_source") // e.g. "NV State Board of Dental Examiners lookup"
+  createdAt          DateTime           @default(now()) @map("created_at")
+  updatedAt          DateTime           @updatedAt @map("updated_at")
+
+  dentist Dentist @relation(fields: [dentistId], references: [id], onDelete: Cascade)
+
+  @@index([dentistId])
+  @@map("practice_providers")
+}
+
+model DentistLocation {
+  id                      String             @id @default(cuid())
+  dentistId               String             @map("dentist_id")
+  name                    String? // e.g. "Summerlin office"
+  addressLine1            String             @map("address_line1")
+  addressLine2            String?            @map("address_line2")
+  city                    String
+  state                   String             @default("NV")
+  zip                     String
+  latitude                Float
+  longitude               Float
+  geocodeSource           String?            @map("geocode_source") // "zip_centroid" until real geocoding (Phase 6)
+  phone                   String?
+  hours                   Json? // { mon: [["08:00","17:00"]], ... } — null = not provided
+  hoursConfirmedAt        DateTime?          @map("hours_confirmed_at")
+  availability            AvailabilityStatus @default(UNKNOWN)
+  availabilityConfirmedAt DateTime?          @map("availability_confirmed_at")
+  offersEmergencyVisits   Boolean?           @map("offers_emergency_visits") // null = not confirmed
+  photoUrls               String[]           @default([]) @map("photo_urls")
+  isPrimary               Boolean            @default(false) @map("is_primary")
+  isActive                Boolean            @default(true) @map("is_active")
+  createdAt               DateTime           @default(now()) @map("created_at")
+  updatedAt               DateTime           @updatedAt @map("updated_at")
+
+  dentist Dentist         @relation(fields: [dentistId], references: [id], onDelete: Cascade)
+  matches ReferralMatch[]
+
+  @@index([dentistId])
+  @@index([zip])
+  @@index([latitude, longitude])
+  @@map("dentist_locations")
+}
+
+model Service {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  description String?
+  sortOrder   Int      @default(0) @map("sort_order")
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  dentists  DentistService[]
+  referrals Referral[]
+
+  @@map("services")
+}
+
+model DentistService {
+  id          String    @id @default(cuid())
+  dentistId   String    @map("dentist_id")
+  serviceId   String    @map("service_id")
+  confirmedAt DateTime? @map("confirmed_at") // when the practice last confirmed this
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  dentist Dentist @relation(fields: [dentistId], references: [id], onDelete: Cascade)
+  service Service @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+
+  @@unique([dentistId, serviceId])
+  @@index([serviceId])
+  @@map("dentist_services")
+}
+
+model InsurancePlan {
+  id        String            @id @default(cuid())
+  slug      String            @unique
+  carrier   String
+  name      String
+  planType  InsurancePlanType @map("plan_type")
+  isActive  Boolean           @default(true) @map("is_active")
+  createdAt DateTime          @default(now()) @map("created_at")
+  updatedAt DateTime          @updatedAt @map("updated_at")
+
+  dentists  DentistInsurance[]
+  referrals Referral[]
+
+  @@index([carrier])
+  @@map("insurance_plans")
+}
+
+model DentistInsurance {
+  id                 String                 @id @default(cuid())
+  dentistId          String                 @map("dentist_id")
+  insurancePlanId    String                 @map("insurance_plan_id")
+  participation      InsuranceParticipation @default(IN_NETWORK)
+  verificationStatus VerificationStatus     @default(UNVERIFIED) @map("verification_status")
+  confirmedAt        DateTime?              @map("confirmed_at")
+  createdAt          DateTime               @default(now()) @map("created_at")
+  updatedAt          DateTime               @updatedAt @map("updated_at")
+
+  dentist       Dentist       @relation(fields: [dentistId], references: [id], onDelete: Cascade)
+  insurancePlan InsurancePlan @relation(fields: [insurancePlanId], references: [id], onDelete: Restrict)
+
+  @@unique([dentistId, insurancePlanId])
+  @@index([insurancePlanId])
+  @@map("dentist_insurance")
+}
+
+// ───────────────────────────── Geography ─────────────────────────────
+
+/// A market the platform serves (e.g. "Las Vegas Valley"). Enables expansion city by city.
+model ServiceArea {
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  name      String
+  state     String
+  isActive  Boolean  @default(false) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  zipCodes ZipCode[]
+
+  @@map("service_areas")
+}
+
+/// ZIP code centroids used to estimate distance from a patient's ZIP.
+model ZipCode {
+  zip           String   @id
+  city          String
+  state         String
+  latitude      Float
+  longitude     Float
+  serviceAreaId String?  @map("service_area_id")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  serviceArea ServiceArea? @relation(fields: [serviceAreaId], references: [id], onDelete: SetNull)
+
+  @@index([serviceAreaId])
+  @@index([state, city])
+  @@map("zip_codes")
+}
+
+// ───────────────────────────── Referrals ─────────────────────────────
+
+/// A request for care. Holds request details only; identity is in "patients".
+model Referral {
+  id                String            @id @default(cuid())
+  reference         String            @unique // short code shown to patients, e.g. "S7-4K9QX"
+  patientId         String?           @map("patient_id") // set only once the patient shares contact details
+  zip               String
+  latitude          Float?
+  longitude         Float?
+  serviceId         String            @map("service_id")
+  urgency           Urgency
+  paymentPreference PaymentPreference @map("payment_preference")
+  insurancePlanId   String?           @map("insurance_plan_id")
+  mode              ReferralMode      @default(EXCLUSIVE)
+  status            ReferralStatus    @default(DRAFT)
+  submittedAt       DateTime?         @map("submitted_at")
+  closedAt          DateTime?         @map("closed_at")
+  source            String? // e.g. "web", "phone"
+  createdAt         DateTime          @default(now()) @map("created_at")
+  updatedAt         DateTime          @updatedAt @map("updated_at")
+
+  patient        Patient?        @relation(fields: [patientId], references: [id], onDelete: SetNull)
+  service        Service         @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  insurancePlan  InsurancePlan?  @relation(fields: [insurancePlanId], references: [id], onDelete: SetNull)
+  matches        ReferralMatch[]
+  events         ReferralEvent[]
+  consentRecords ConsentRecord[]
+  reviews        Review[]
+
+  @@index([status, createdAt])
+  @@index([patientId])
+  @@index([serviceId])
+  @@index([zip])
+  @@map("referrals")
+}
+
+/// A practice location proposed for (or offered) a referral, with its score.
+model ReferralMatch {
+  id             String      @id @default(cuid())
+  referralId     String      @map("referral_id")
+  dentistId      String      @map("dentist_id")
+  locationId     String      @map("location_id")
+  rank           Int
+  score          Float
+  scoreBreakdown Json        @map("score_breakdown") // points per factor, for transparency
+  distanceMiles  Float?      @map("distance_miles")
+  status         MatchStatus @default(PROPOSED)
+  offeredAt      DateTime?   @map("offered_at")
+  respondedAt    DateTime?   @map("responded_at")
+  expiresAt      DateTime?   @map("expires_at")
+  declineReason  String?     @map("decline_reason")
+  createdAt      DateTime    @default(now()) @map("created_at")
+  updatedAt      DateTime    @updatedAt @map("updated_at")
+
+  referral Referral        @relation(fields: [referralId], references: [id], onDelete: Cascade)
+  dentist  Dentist         @relation(fields: [dentistId], references: [id], onDelete: Restrict)
+  location DentistLocation @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  events   ReferralEvent[]
+
+  @@unique([referralId, locationId])
+  @@index([dentistId, status]) // powers each practice's private inbox
+  @@map("referral_matches")
+}
+
+/// Timeline of everything that happens to a referral.
+model ReferralEvent {
+  id          String   @id @default(cuid())
+  referralId  String   @map("referral_id")
+  matchId     String?  @map("match_id")
+  actorUserId String?  @map("actor_user_id")
+  type        String // e.g. "submitted", "offered", "accepted", "status_changed"
+  data        Json?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  referral Referral       @relation(fields: [referralId], references: [id], onDelete: Cascade)
+  match    ReferralMatch? @relation(fields: [matchId], references: [id], onDelete: SetNull)
+  actor    User?          @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([referralId, createdAt])
+  @@map("referral_events")
+}
+
+/// Admin-configurable matching weights and rules (one active version at a time).
+model MatchingConfig {
+  id               String   @id @default(cuid())
+  version          Int      @unique
+  isActive         Boolean  @default(false) @map("is_active")
+  weights          Json // { proximity: 30, specialty: 30, insurance: 20, availability: 10, network: 10 }
+  maxDistanceMiles Float    @default(25) @map("max_distance_miles")
+  offerExpiryHours Int      @default(48) @map("offer_expiry_hours")
+  notes            String?
+  createdById      String?  @map("created_by_id")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  createdBy User? @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@map("matching_configs")
+}
+
+// ───────────────────────────── Billing ─────────────────────────────
+
+model SubscriptionPlan {
+  id                String   @id @default(cuid())
+  code              String   @unique // "starter", "growth", "professional", "enterprise"
+  name              String
+  description       String?
+  monthlyPriceCents Int?     @map("monthly_price_cents") // null = custom pricing
+  features          Json // list of included features (never "more referrals for more money")
+  stripePriceId     String?  @map("stripe_price_id")
+  isPublic          Boolean  @default(true) @map("is_public")
+  isActive          Boolean  @default(true) @map("is_active")
+  sortOrder         Int      @default(0) @map("sort_order")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  subscriptions Subscription[]
+
+  @@map("subscription_plans")
+}
+
+model Subscription {
+  id                   String             @id @default(cuid())
+  dentistId            String             @map("dentist_id")
+  planId               String             @map("plan_id")
+  status               SubscriptionStatus
+  stripeCustomerId     String?            @map("stripe_customer_id")
+  stripeSubscriptionId String?            @unique @map("stripe_subscription_id")
+  currentPeriodStart   DateTime?          @map("current_period_start")
+  currentPeriodEnd     DateTime?          @map("current_period_end")
+  cancelAtPeriodEnd    Boolean            @default(false) @map("cancel_at_period_end")
+  canceledAt           DateTime?          @map("canceled_at")
+  createdAt            DateTime           @default(now()) @map("created_at")
+  updatedAt            DateTime           @updatedAt @map("updated_at")
+
+  dentist Dentist          @relation(fields: [dentistId], references: [id], onDelete: Cascade)
+  plan    SubscriptionPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
+
+  @@index([dentistId, status])
+  @@map("subscriptions")
+}
+
+// ───────────────────────────── Reviews, notifications ─────────────────────────────
+
+/// Patient reviews. Only real, verified reviews. Never seeded with invented content.
+model Review {
+  id          String       @id @default(cuid())
+  dentistId   String       @map("dentist_id")
+  referralId  String?      @map("referral_id") // links a review to a real referral (verified patient)
+  rating      Int // 1–5
+  body        String?
+  status      ReviewStatus @default(PENDING)
+  publishedAt DateTime?    @map("published_at")
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+
+  dentist  Dentist   @relation(fields: [dentistId], references: [id], onDelete: Cascade)
+  referral Referral? @relation(fields: [referralId], references: [id], onDelete: SetNull)
+
+  @@index([dentistId, status])
+  @@map("reviews")
+}
+
+/// Outgoing messages. Payloads must not contain health details.
+model Notification {
+  id        String              @id @default(cuid())
+  userId    String?             @map("user_id")
+  channel   NotificationChannel
+  template  String
+  recipient String? // email or phone, if not a user
+  status    NotificationStatus  @default(QUEUED)
+  sentAt    DateTime?           @map("sent_at")
+  readAt    DateTime?           @map("read_at")
+  error     String?
+  createdAt DateTime            @default(now()) @map("created_at")
+  updatedAt DateTime            @updatedAt @map("updated_at")
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, status])
+  @@map("notifications")
+}
+
+// ───────────────────────────── Compliance ─────────────────────────────
+
+/// Proof of what a patient agreed to, when, and the exact wording they saw.
+model ConsentRecord {
+  id           String      @id @default(cuid())
+  patientId    String      @map("patient_id")
+  referralId   String?     @map("referral_id")
+  dentistId    String?     @map("dentist_id") // the practice the patient agreed to share with
+  type         ConsentType
+  granted      Boolean
+  version      String // version of the consent text
+  textSnapshot String      @map("text_snapshot")
+  ipHash       String?     @map("ip_hash") // hashed, never the raw IP
+  userAgent    String?     @map("user_agent")
+  grantedAt    DateTime    @default(now()) @map("granted_at")
+  revokedAt    DateTime?   @map("revoked_at")
+  createdAt    DateTime    @default(now()) @map("created_at")
+  updatedAt    DateTime    @updatedAt @map("updated_at")
+
+  patient  Patient   @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  referral Referral? @relation(fields: [referralId], references: [id], onDelete: SetNull)
+  dentist  Dentist?  @relation(fields: [dentistId], references: [id], onDelete: SetNull)
+
+  @@index([patientId, type])
+  @@index([referralId])
+  @@map("consent_records")
+}
+
+/// Who did what, when. Append-only.
+model AuditLog {
+  id          String    @id @default(cuid())
+  actorUserId String?   @map("actor_user_id")
+  actorRole   UserRole? @map("actor_role")
+  action      String // e.g. "referral.viewed", "practice.verified"
+  entityType  String    @map("entity_type")
+  entityId    String?   @map("entity_id")
+  ipHash      String?   @map("ip_hash")
+  metadata    Json?
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  actor User? @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId])
+  @@index([actorUserId, createdAt])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
