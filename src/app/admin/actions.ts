@@ -3,20 +3,42 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/server/db";
-import { requireUser } from "@/server/auth/session";
+import { adminCan, type SessionUser } from "@/server/auth/session";
+import { hashPassword } from "@/server/auth/password";
 import { getRequestMeta } from "@/server/request-meta";
-import type { FormState } from "@/lib/form-state";
-
-const LICENSE_SOURCE = "Nevada State Board of Dental Examiners license lookup";
-
-const id = z.string().regex(/^[a-z0-9]{20,40}$/);
+import { syncPlanToStripe } from "@/server/billing/stripe";
+import { refreshReferralStatus } from "@/server/portal/referrals";
+import { getActiveMatchingConfig } from "@/server/matching";
+import { passwordSchema } from "@/lib/dentist-forms";
+import { formObject, invalid, type FormState } from "@/lib/form-state";
+import type { Permission } from "@/lib/permissions";
+import type { Prisma } from "@/generated/prisma/client";
 
 /**
- * Approve a practice after checking each dentist's license by hand on the
- * Nevada board's website. Every provider must be confirmed individually.
+ * Admin actions. Each one re-checks the admin's permission on the server and
+ * writes an audit log entry.
  */
+
+const LICENSE_SOURCE = "Nevada State Board of Dental Examiners license lookup";
+const id = z.string().regex(/^[a-z0-9]{20,40}$/);
+const DENIED: FormState = { ok: false, error: "Your admin role doesn't allow this." };
+
+async function audit(admin: SessionUser, action: string, entityType: string, entityId: string | null, metadata?: Prisma.InputJsonValue) {
+  const db = await getDb();
+  const meta = await getRequestMeta();
+  await db.auditLog.create({ data: { actorUserId: admin.id, actorRole: "ADMIN", action, entityType, entityId, ipHash: meta.ipHash, metadata } });
+}
+
+async function guard(p: Permission) {
+  return adminCan(p);
+}
+
+// ───────────── Verification ─────────────
+
+/** Approve after checking each dentist's license by hand on the Nevada board's site. */
 export async function approvePracticeAction(_prev: FormState, data: FormData): Promise<FormState> {
-  const admin = await requireUser(["ADMIN"]);
+  const admin = await guard("dentists.manage");
+  if (!admin) return DENIED;
   const dentistId = id.safeParse(data.get("dentistId"));
   if (!dentistId.success) return { ok: false, error: "Practice not found." };
   const notes = String(data.get("notes") ?? "").trim().slice(0, 2000) || null;
@@ -38,7 +60,6 @@ export async function approvePracticeAction(_prev: FormState, data: FormData): P
   if (Object.keys(fieldErrors).length) return { ok: false, error: "Check every license before approving.", fieldErrors };
 
   const now = new Date();
-  const meta = await getRequestMeta();
   await db.$transaction([
     ...updates.map((u) =>
       db.practiceProvider.update({
@@ -56,39 +77,456 @@ export async function approvePracticeAction(_prev: FormState, data: FormData): P
         ...(practice.status === "PENDING_REVIEW" || practice.status === "DRAFT" ? { status: "ACTIVE" } : {}),
       },
     }),
-    db.auditLog.create({
-      data: {
-        actorUserId: admin.id,
-        actorRole: "ADMIN",
-        action: "practice.verified",
-        entityType: "dentist",
-        entityId: practice.id,
-        ipHash: meta.ipHash,
-        metadata: { providersVerified: updates.length, source: LICENSE_SOURCE },
-      },
-    }),
   ]);
+  await audit(admin, "practice.verified", "dentist", practice.id, { providersVerified: updates.length, source: LICENSE_SOURCE });
   revalidatePath("/admin", "layout");
   return { ok: true, redirectTo: "/admin/verifications?approved=1" };
 }
 
 export async function rejectPracticeAction(_prev: FormState, data: FormData): Promise<FormState> {
-  const admin = await requireUser(["ADMIN"]);
+  const admin = await guard("dentists.manage");
+  if (!admin) return DENIED;
   const dentistId = id.safeParse(data.get("dentistId"));
   if (!dentistId.success) return { ok: false, error: "Practice not found." };
   const message = String(data.get("message") ?? "").trim().slice(0, 1000);
   if (message.length < 10) return { ok: false, error: "Tell the practice what to fix.", fieldErrors: { message: "Write a short message the practice will see." } };
-
   const db = await getDb();
-  const meta = await getRequestMeta();
-  const res = await db.dentist.updateMany({
-    where: { id: dentistId.data, verificationStatus: "PENDING" },
-    data: { verificationStatus: "REJECTED", reviewMessage: message },
-  });
+  const res = await db.dentist.updateMany({ where: { id: dentistId.data, verificationStatus: "PENDING" }, data: { verificationStatus: "REJECTED", reviewMessage: message } });
   if (!res.count) return { ok: false, error: "Only practices waiting for review can be sent back." };
-  await db.auditLog.create({
-    data: { actorUserId: admin.id, actorRole: "ADMIN", action: "practice.verification_rejected", entityType: "dentist", entityId: dentistId.data, ipHash: meta.ipHash },
-  });
+  await audit(admin, "practice.verification_rejected", "dentist", dentistId.data);
   revalidatePath("/admin", "layout");
   return { ok: true, redirectTo: "/admin/verifications?returned=1" };
+}
+
+// ───────────── Practices ─────────────
+
+const practiceEditSchema = z.object({
+  dentistId: id,
+  practiceName: z.string().trim().min(2, "Enter the practice name.").max(120),
+  phone: z.string().trim().max(30).optional(),
+  website: z.string().trim().max(200).optional(),
+  description: z.string().trim().max(1500).optional(),
+  monthlyReferralCapacity: z.coerce.number().int().min(1).max(500),
+  verificationNotes: z.string().trim().max(2000).optional(),
+});
+
+export async function updatePracticeAction(_prev: FormState, data: FormData): Promise<FormState> {
+  const admin = await guard("dentists.manage");
+  if (!admin) return DENIED;
+  const parsed = practiceEditSchema.safeParse(formObject(data));
+  if (!parsed.success) return invalid(parsed.error);
+  const { dentistId, ...v } = parsed.data;
+  const db = await getDb();
+  await db.dentist.update({
+    where: { id: dentistId },
+    data: {
+      practiceName: v.practiceName,
+      phone: v.phone || null,
+      website: v.website || null,
+      description: v.description || null,
+      monthlyReferralCapacity: v.monthlyReferralCapacity,
+      verificationNotes: v.verificationNotes || null,
+    },
+  });
+  await audit(admin, "practice.admin_edited", "dentist", dentistId);
+  revalidatePath("/admin", "layout");
+  return { ok: true, message: "Practice saved." };
+}
+
+const STATUS_CHANGES = ["ACTIVE", "PAUSED", "SUSPENDED", "ARCHIVED"] as const;
+
+export async function setPracticeStatusAction(_prev: FormState, data: FormData): Promise<FormState> {
+  const admin = await guard("dentists.manage");
+  if (!admin) return DENIED;
+  const dentistId = id.safeParse(data.get("dentistId"));
+  const status = z.enum(STATUS_CHANGES).safeParse(data.get("status"));
+  const reason = String(data.get("reason") ?? "").trim().slice(0, 500);
+  if (!dentistId.success || !status.success) return { ok: false, error: "Choose a status." };
+  if ((status.data === "SUSPENDED" || status.data === "ARCHIVED") && reason.length < 5) {
+    return { ok: false, error: "Add a short reason.", fieldErrors: { reason: "Required when suspending or archiving." } };
+  }
+  const db = await getDb();
+  const d = await db.dentist.findUnique({ where: { id: dentistId.data }, select: { verificationStatus: true } });
+  if (!d) return { ok: false, error: "Practice not found." };
+  if (status.data === "ACTIVE" && d.verificationStatus !== "VERIFIED") return { ok: false, error: "Verify the practice before making it live." };
+  await db.dentist.update({ where: { id: dentistId.data }, data: { status: status.data } });
+  // Open requests to a suspended or archived practice are withdrawn so they don't sit unanswered.
+  if (status.data === "SUSPENDED" || status.data === "ARCHIVED") {
+    const open = await db.referralMatch.findMany({ where: { dentistId: dentistId.data, status: "OFFERED" }, select: { id: true, referralId: true } });
+    for (const m of open) {
+      await db.referralMatch.update({ where: { id: m.id }, data: { status: "WITHDRAWN" } });
+      await db.referralEvent.create({
+        data: { referralId: m.referralId, matchId: m.id, actorUserId: admin.id, type: "withdrawn", data: { reason: `practice ${status.data.toLowerCase()}` } },
+      });
+      await refreshReferralStatus(db, m.referralId);
+    }
+  }
+  await audit(admin, "practice.status_changed", "dentist", dentistId.data, { status: status.data, reason });
+  revalidatePath("/admin", "layout");
+  return { ok: true, message: `Status changed to ${status.data.toLowerCase()}.` };
+}
+
+/** A membership arranged outside Stripe (e.g. a founding member paying by invoice, or a free trial). */
+export async function grantMembershipAction(_prev: FormState, data: FormData): Promise<FormState> {
+  const admin = await guard("billing.manage");
+  if (!admin) return DENIED;
+  const parsed = z
+    .object({
+      dentistId: id,
+      planId: id,
+      months: z.coerce.number().int().min(0).max(36),
+      notes: z.string().trim().min(3, "Say why (e.g. founding member, paid by check).").max(500),
+    })
+    .safeParse(formObject(data));
+  if (!parsed.success) return invalid(parsed.error);
+  const v = parsed.data;
+  const db = await getDb();
+  const existing = await db.subscription.findFirst({ where: { dentistId: v.dentistId, status: { in: ["ACTIVE", "TRIALING", "PAST_DUE"] } } });
+  if (existing) return { ok: false, error: "This practice already has an active membership. End it first." };
+  const now = new Date();
+  const end = v.months ? new Date(now.getTime() + v.months * 30 * 86_400_000) : null;
+  await db.subscription.create({
+    data: { dentistId: v.dentistId, planId: v.planId, status: "ACTIVE", source: "manual", notes: v.notes, currentPeriodStart: now, currentPeriodEnd: end },
+  });
+  await audit(admin, "billing.manual_membership_granted", "dentist", v.dentistId, { planId: v.planId, months: v.months, notes: v.notes });
+  revalidatePath("/admin", "layout");
+  return { ok: true, message: "Membership added." };
+}
+
+export async function endManualMembershipAction(_prev: FormState, data: FormData): Promise<FormState> {
+  const admin = await guard("billing.manage");
+  if (!admin) return DENIED;
+  const subId = id.safeParse(data.get("subscriptionId"));
+  if (!subId.success) return { ok: false, error: "Membership not found." };
+  const db = await getDb();
+  const sub = await db.subscription.findUnique({ where: { id: subId.data } });
+  if (!sub) return { ok: false, error: "Membership not found." };
+  if (sub.source !== "manual") return { ok: false, error: "Stripe memberships are cancelled in Stripe, or by the practice from its billing page." };
+  await db.subscription.update({ where: { id: sub.id }, data: { status: "CANCELED", canceledAt: new Date(), currentPeriodEnd: new Date() } });
+  await audit(admin, "billing.manual_membership_ended", "dentist", sub.dentistId, { subscriptionId: sub.id });
+  revalidatePath("/admin", "layout");
+  return { ok: true, message: "Membership ended." };
+}
+
+// ───────────── Referrals ─────────────
+
+export async function cancelReferralAction(_prev: FormState, data: FormData): Promise<FormState> {
+  const admin = await guard("referrals.manage");
+  if (!admin) return DENIED;
+  const referralId = id.safeParse(data.get("referralId"));
+  if (!referralId.success) return { ok: false, error: "Request not found." };
+  const reason = String(data.get("reason") ?? "").trim().slice(0, 300) || "Cancelled by admin";
+  const db = await getDb();
+  await db.$transaction([
+    db.referralMatch.updateMany({ where: { referralId: referralId.data, status: { in: ["OFFERED", "PROPOSED"] } }, data: { status: "WITHDRAWN" } }),
+    db.referral.update({ where: { id: referralId.data }, data: { status: "CANCELLED", closedAt: new Date() } }),
+    db.referralEvent.create({ data: { referralId: referralId.data, actorUserId: admin.id, type: "cancelled", data: { reason } } }),
+  ]);
+  await audit(admin, "referral.cancelled", "referral", referralId.data, { reason });
+  revalidatePath("/admin", "layout");
+  return { ok: true, message: "Request cancelled. Open offers were withdrawn." };
+}
+
+/**
+ * Sends a request to a backup practice after the patient agreed by phone.
+ * The consent is recorded with the admin's email and the exact wording.
+ */
+export async function offerBackupAction(_prev: FormState, data: FormData): Promise<FormState> {
+  const admin = await guard("referrals.manage");
+  if (!admin) return DENIED;
+  const matchId = id.safeParse(data.get("matchId"));
+  if (!matchId.success) return { ok: false, error: "Match not found." };
+  if (data.get("patientAgreed") !== "on") {
+    return { ok: false, error: "Confirm the patient agreed.", fieldErrors: { patientAgreed: "The patient must agree before their details are shared." } };
+  }
+  const db = await getDb();
+  const m = await db.referralMatch.findUnique({
+    where: { id: matchId.data },
+    include: { dentist: { select: { practiceName: true, status: true } }, referral: { select: { id: true, patientId: true, status: true } } },
+  });
+  if (!m || m.status !== "PROPOSED") return { ok: false, error: "Only backup matches that haven't been sent can be offered." };
+  if (!m.referral.patientId) return { ok: false, error: "This request has no patient contact details to share." };
+  if (m.referral.status === "CANCELLED") return { ok: false, error: "This request was cancelled." };
+  if (m.dentist.status !== "ACTIVE") return { ok: false, error: "That practice isn't currently taking requests." };
+
+  const config = await getActiveMatchingConfig();
+  const now = new Date();
+  const text = `The patient agreed by phone on ${now.toISOString().slice(0, 10)} that Smile 702 may share their name, contact details and request details with ${m.dentist.practiceName} so the practice can contact them about scheduling. Recorded by ${admin.email}.`;
+  const meta = await getRequestMeta();
+  await db.$transaction(async (tx) => {
+    await tx.referralMatch.update({
+      where: { id: m.id },
+      data: { status: "OFFERED", offeredAt: now, expiresAt: new Date(now.getTime() + config.offerExpiryHours * 3_600_000) },
+    });
+    await tx.consentRecord.create({
+      data: {
+        patientId: m.referral.patientId!,
+        referralId: m.referral.id,
+        dentistId: m.dentistId,
+        type: "SHARE_WITH_PRACTICE",
+        granted: true,
+        version: "verbal-admin-1",
+        textSnapshot: text,
+        ipHash: meta.ipHash,
+      },
+    });
+    await tx.referralEvent.create({ data: { referralId: m.referral.id, matchId: m.id, actorUserId: admin.id, type: "offered", data: { via: "admin_after_verbal_consent" } } });
+    await tx.referral.update({ where: { id: m.referral.id }, data: { closedAt: null } });
+    await refreshReferralStatus(tx, m.referral.id);
+  });
+  await audit(admin, "referral.offered_backup", "referral", m.referral.id, { matchId: m.id });
+  revalidatePath("/admin", "layout");
+  return { ok: true, message: `Sent to ${m.dentist.practiceName}.` };
+}
+
+/** Removes a patient's identity (name, email, phone). The anonymous request stays for statistics. */
+async function anonymizePatient(patientId: string) {
+  const db = await getDb();
+  await db.patient.update({
+    where: { id: patientId },
+    data: { firstName: "Deleted", lastName: "patient", email: null, phone: null, preferredContact: null, zip: null, deletedAt: new Date() },
+  });
+}
+
+export async function deletePatientDataAction(_prev: FormState, data: FormData): Promise<FormState> {
+  const admin = await guard("referrals.manage");
+  if (!admin) return DENIED;
+  const referralId = id.safeParse(data.get("referralId"));
+  if (!referralId.success) return { ok: false, error: "Request not found." };
+  const db = await getDb();
+  const r = await db.referral.findUnique({ where: { id: referralId.data }, select: { patientId: true } });
+  if (!r?.patientId) return { ok: false, error: "There's no patient identity on this request." };
+  await anonymizePatient(r.patientId);
+  await audit(admin, "patient.deleted_on_request", "referral", referralId.data);
+  revalidatePath("/admin", "layout");
+  return { ok: true, message: "The patient's name and contact details were deleted." };
+}
+
+export async function purgeExpiredPatientsAction(): Promise<FormState> {
+  const admin = await guard("referrals.manage");
+  if (!admin) return DENIED;
+  const db = await getDb();
+  const due = await db.patient.findMany({ where: { deletedAt: null, dataRetentionUntil: { lt: new Date() } }, select: { id: true }, take: 500 });
+  for (const p of due) await anonymizePatient(p.id);
+  await audit(admin, "patient.retention_purge", "patient", null, { count: due.length });
+  revalidatePath("/admin", "layout");
+  return { ok: true, message: due.length ? `Deleted identity details for ${due.length} patient${due.length === 1 ? "" : "s"}.` : "Nothing is past its retention date." };
+}
+
+// ───────────── Matching rules ─────────────
+
+const matchingSchema = z
+  .object({
+    proximity: z.coerce.number().int().min(0).max(100),
+    specialty: z.coerce.number().int().min(0).max(100),
+    insurance: z.coerce.number().int().min(0).max(100),
+    availability: z.coerce.number().int().min(0).max(100),
+    network: z.coerce.number().int().min(0).max(100),
+    maxDistanceMiles: z.coerce.number().min(1, "At least 1 mile.").max(100, "At most 100 miles."),
+    offerExpiryHours: z.coerce.number().int().min(4, "At least 4 hours.").max(168, "At most 7 days (168 hours)."),
+    maxPracticesPerReferral: z.coerce.number().int().min(1).max(3),
+    defaultMonthlyCapacity: z.coerce.number().int().min(1).max(500),
+    notes: z.string().trim().max(500).optional(),
+  })
+  .refine((v) => v.proximity + v.specialty + v.insurance + v.availability + v.network === 100, {
+    path: ["weights"],
+    message: "The five weights must add up to 100.",
+  });
+
+export async function saveMatchingAction(_prev: FormState, data: FormData): Promise<FormState> {
+  const admin = await guard("matching.manage");
+  if (!admin) return DENIED;
+  const parsed = matchingSchema.safeParse(formObject(data));
+  if (!parsed.success) return invalid(parsed.error);
+  const v = parsed.data;
+  const weights = { proximity: v.proximity, specialty: v.specialty, insurance: v.insurance, availability: v.availability, network: v.network };
+  const db = await getDb();
+  const latest = await db.matchingConfig.findFirst({ orderBy: { version: "desc" }, select: { version: true } });
+  const version = (latest?.version ?? 0) + 1;
+  await db.$transaction([
+    db.matchingConfig.updateMany({ where: { isActive: true }, data: { isActive: false } }),
+    db.matchingConfig.create({
+      data: {
+        version,
+        isActive: true,
+        weights,
+        maxDistanceMiles: v.maxDistanceMiles,
+        offerExpiryHours: v.offerExpiryHours,
+        maxPracticesPerReferral: v.maxPracticesPerReferral,
+        defaultMonthlyCapacity: v.defaultMonthlyCapacity,
+        notes: v.notes || null,
+        createdById: admin.id,
+      },
+    }),
+  ]);
+  await audit(admin, "matching.config_changed", "matching_config", String(version), { weights });
+  revalidatePath("/admin", "layout");
+  return { ok: true, message: `Saved as version ${version}. New requests use it right away.` };
+}
+
+export async function activateMatchingVersionAction(_prev: FormState, data: FormData): Promise<FormState> {
+  const admin = await guard("matching.manage");
+  if (!admin) return DENIED;
+  const version = z.coerce.number().int().min(1).safeParse(data.get("version"));
+  if (!version.success) return { ok: false, error: "Version not found." };
+  const db = await getDb();
+  const row = await db.matchingConfig.findUnique({ where: { version: version.data } });
+  if (!row) return { ok: false, error: "Version not found." };
+  await db.$transaction([
+    db.matchingConfig.updateMany({ where: { isActive: true }, data: { isActive: false } }),
+    db.matchingConfig.update({ where: { version: version.data }, data: { isActive: true } }),
+  ]);
+  await audit(admin, "matching.version_activated", "matching_config", String(version.data));
+  revalidatePath("/admin", "layout");
+  return { ok: true, message: `Version ${version.data} is active again.` };
+}
+
+export async function toggleServiceAreaAction(_prev: FormState, data: FormData): Promise<FormState> {
+  const admin = await guard("matching.manage");
+  if (!admin) return DENIED;
+  const areaId = id.safeParse(data.get("areaId"));
+  if (!areaId.success) return { ok: false, error: "Area not found." };
+  const db = await getDb();
+  const area = await db.serviceArea.findUnique({ where: { id: areaId.data } });
+  if (!area) return { ok: false, error: "Area not found." };
+  await db.serviceArea.update({ where: { id: area.id }, data: { isActive: !area.isActive } });
+  await audit(admin, area.isActive ? "coverage.area_disabled" : "coverage.area_enabled", "service_area", area.id);
+  revalidatePath("/admin", "layout");
+  return { ok: true, message: `${area.name} is now ${area.isActive ? "off" : "on"}.` };
+}
+
+// ───────────── Plans ─────────────
+
+export async function savePlanAction(_prev: FormState, data: FormData): Promise<FormState> {
+  const admin = await guard("billing.manage");
+  if (!admin) return DENIED;
+  const parsed = z
+    .object({
+      planId: id,
+      name: z.string().trim().min(2, "Enter a name.").max(40),
+      description: z.string().trim().max(200).optional(),
+      price: z
+        .string()
+        .trim()
+        .regex(/^(\d{1,5}(\.\d{2})?)?$/, "Enter a price like 199 or 199.00, or leave blank for custom pricing."),
+      features: z.string().max(2000),
+      isActive: z.literal("on").optional(),
+      isPublic: z.literal("on").optional(),
+    })
+    .safeParse(formObject(data));
+  if (!parsed.success) return invalid(parsed.error);
+  const v = parsed.data;
+  const features = v.features
+    .split("\n")
+    .map((f) => f.trim())
+    .filter(Boolean)
+    .slice(0, 12);
+  if (features.some((f) => /referral|patients? per|more patients|guarantee/i.test(f))) {
+    return {
+      ok: false,
+      error: "Plan features can't promise referrals or patient volume.",
+      fieldErrors: { features: "Remove features about referral or patient volume. Fees must not depend on referrals (NRS 631.3465)." },
+    };
+  }
+  const cents = v.price ? Math.round(Number(v.price) * 100) : null;
+  const db = await getDb();
+  const prev = await db.subscriptionPlan.findUnique({ where: { id: v.planId } });
+  if (!prev) return { ok: false, error: "Plan not found." };
+  const priceChanged = prev.monthlyPriceCents !== cents;
+  await db.subscriptionPlan.update({
+    where: { id: prev.id },
+    data: {
+      name: v.name,
+      description: v.description || null,
+      monthlyPriceCents: cents,
+      features,
+      isActive: v.isActive === "on",
+      isPublic: v.isPublic === "on",
+      // A new price needs a new Stripe price; existing subscribers keep their current price.
+      ...(priceChanged ? { stripePriceId: null } : {}),
+    },
+  });
+  await audit(admin, "billing.plan_updated", "subscription_plan", prev.id, { priceCents: cents, priceChanged });
+  revalidatePath("/admin", "layout");
+  revalidatePath("/for-dentists"); // public pricing page is prerendered
+  return {
+    ok: true,
+    message: priceChanged && prev.stripePriceId ? "Saved. The price changed, so connect it to Stripe again. Existing members keep their old price." : "Plan saved.",
+  };
+}
+
+export async function syncPlanAction(_prev: FormState, data: FormData): Promise<FormState> {
+  const admin = await guard("billing.manage");
+  if (!admin) return DENIED;
+  const planId = id.safeParse(data.get("planId"));
+  if (!planId.success) return { ok: false, error: "Plan not found." };
+  try {
+    const res = await syncPlanToStripe(planId.data);
+    if (!res.ok) return { ok: false, error: res.error };
+  } catch (e) {
+    console.error("Stripe sync failed", e);
+    return { ok: false, error: "Couldn't reach Stripe. Check the secret key and try again." };
+  }
+  await audit(admin, "billing.plan_synced_to_stripe", "subscription_plan", planId.data);
+  revalidatePath("/admin", "layout");
+  return { ok: true, message: "Connected to Stripe. Practices can now choose this plan online." };
+}
+
+// ───────────── Admin team ─────────────
+
+const roleEnum = z.enum(["OWNER", "OPERATIONS", "ANALYST"]);
+
+export async function createAdminAction(_prev: FormState, data: FormData): Promise<FormState> {
+  const admin = await guard("team.manage");
+  if (!admin) return DENIED;
+  const parsed = z
+    .object({
+      email: z.string().trim().toLowerCase().email("Enter a valid email.").max(254),
+      firstName: z.string().trim().min(1, "Enter a first name.").max(80),
+      lastName: z.string().trim().min(1, "Enter a last name.").max(80),
+      adminRole: roleEnum,
+      password: passwordSchema,
+    })
+    .safeParse(formObject(data));
+  if (!parsed.success) return invalid(parsed.error);
+  const v = parsed.data;
+  const db = await getDb();
+  if (await db.user.findUnique({ where: { email: v.email } })) {
+    return { ok: false, error: "Please fix the highlighted fields.", fieldErrors: { email: "There's already an account with this email." } };
+  }
+  const user = await db.user.create({
+    data: {
+      email: v.email,
+      firstName: v.firstName,
+      lastName: v.lastName,
+      role: "ADMIN",
+      adminRole: v.adminRole,
+      credential: { create: { passwordHash: await hashPassword(v.password) } },
+    },
+  });
+  await audit(admin, "team.admin_created", "user", user.id, { adminRole: v.adminRole });
+  revalidatePath("/admin/team");
+  return { ok: true, message: `Added ${v.email}. Share the temporary password privately.` };
+}
+
+export async function updateAdminAction(_prev: FormState, data: FormData): Promise<FormState> {
+  const admin = await guard("team.manage");
+  if (!admin) return DENIED;
+  const userId = id.safeParse(data.get("userId"));
+  const role = roleEnum.safeParse(data.get("adminRole"));
+  const active = data.get("active") === "on";
+  if (!userId.success || !role.success) return { ok: false, error: "Choose a role." };
+  if (userId.data === admin.id) return { ok: false, error: "You can't change your own role or access." };
+  const db = await getDb();
+  const target = await db.user.findFirst({ where: { id: userId.data, role: "ADMIN" } });
+  if (!target) return { ok: false, error: "Admin not found." };
+  if (target.adminRole === "OWNER" && (role.data !== "OWNER" || !active)) {
+    const owners = await db.user.count({ where: { role: "ADMIN", adminRole: "OWNER", status: "ACTIVE" } });
+    if (owners <= 1) return { ok: false, error: "There must always be at least one active owner." };
+  }
+  await db.user.update({ where: { id: target.id }, data: { adminRole: role.data, status: active ? "ACTIVE" : "DEACTIVATED" } });
+  if (!active) await db.session.updateMany({ where: { userId: target.id, revokedAt: null }, data: { revokedAt: new Date() } });
+  await audit(admin, "team.admin_updated", "user", target.id, { adminRole: role.data, active });
+  revalidatePath("/admin/team");
+  return { ok: true, message: "Saved." };
 }

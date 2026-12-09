@@ -51,7 +51,8 @@ export function ActionForm({
 
   React.useEffect(() => {
     if (!state) return;
-    if (state.redirectTo) router.push(state.redirectTo);
+    if (state.redirectTo?.startsWith("https://")) window.location.assign(state.redirectTo);
+    else if (state.redirectTo) router.push(state.redirectTo);
     else statusRef.current?.focus();
   }, [state, router]);
 

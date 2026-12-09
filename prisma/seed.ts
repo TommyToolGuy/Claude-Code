@@ -384,8 +384,19 @@ async function main() {
   const adminPassword = process.env.SEED_ADMIN_PASSWORD ?? (localDb ? "Smile702-admin-dev!" : null);
   const dentistPassword = process.env.SEED_DENTIST_PASSWORD ?? (localDb ? "Smile702-dentist-dev!" : null);
 
-  async function upsertLogin(email: string, role: "ADMIN" | "DENTIST", firstName: string, lastName: string, password: string | null) {
-    const user = await db.user.upsert({ where: { email }, update: {}, create: { email, role, firstName, lastName } });
+  async function upsertLogin(
+    email: string,
+    role: "ADMIN" | "DENTIST",
+    firstName: string,
+    lastName: string,
+    password: string | null,
+    adminRole?: "OWNER" | "OPERATIONS" | "ANALYST",
+  ) {
+    const user = await db.user.upsert({
+      where: { email },
+      update: adminRole ? { adminRole } : {},
+      create: { email, role, firstName, lastName, adminRole },
+    });
     if (password) {
       const passwordHash = await hashPassword(password);
       await db.userCredential.upsert({
@@ -398,7 +409,8 @@ async function main() {
   }
 
   console.log("Seeding fictional admin user…");
-  await upsertLogin("admin@example.com", "ADMIN", "Sample", "Admin", adminPassword);
+  await upsertLogin("admin@example.com", "ADMIN", "Sample", "Admin", adminPassword, "OWNER");
+  await upsertLogin("analyst@example.com", "ADMIN", "Sample", "Analyst", adminPassword, "ANALYST");
 
   console.log("Seeding fictional sample practices…");
   const services = new Map((await db.service.findMany()).map((s) => [s.slug, s.id]));
@@ -491,7 +503,7 @@ async function main() {
         },
         subscriptions:
           p.status === undefined || p.status === "ACTIVE"
-            ? { create: { planId: starter.id, status: "ACTIVE", currentPeriodStart: now } }
+            ? { create: { planId: starter.id, status: "ACTIVE", currentPeriodStart: now, source: "manual", notes: "Sample data" } }
             : undefined,
       },
     });
@@ -584,7 +596,8 @@ async function main() {
 
   if (adminPassword && dentistPassword && localDb && !process.env.SEED_ADMIN_PASSWORD) {
     console.log("\n  Local sign-ins (development only):");
-    console.log("    admin@example.com    / Smile702-admin-dev!");
+    console.log("    admin@example.com    / Smile702-admin-dev!     (owner: full access)");
+    console.log("    analyst@example.com  / Smile702-admin-dev!     (analyst: reports only, no patient details)");
     console.log("    dentist@example.com  / Smile702-dentist-dev!   (Juniper Ridge Family Dental)");
     console.log("    pending@example.com  / Smile702-dentist-dev!   (Centennial Hills, waiting for review)\n");
   } else if (!adminPassword || !dentistPassword) {

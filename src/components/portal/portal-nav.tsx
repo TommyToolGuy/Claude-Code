@@ -4,7 +4,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BadgeCheck,
+  BarChart3,
   Building2,
+  FileLock2,
+  SlidersHorizontal,
+  Users,
   CreditCard,
   Inbox,
   LayoutDashboard,
@@ -29,6 +33,10 @@ const ICONS: Record<string, LucideIcon> = {
   billing: CreditCard,
   settings: Settings,
   queue: BadgeCheck,
+  matching: SlidersHorizontal,
+  analytics: BarChart3,
+  compliance: FileLock2,
+  team: Users,
 };
 
 export type PortalNavItem = { href: string; label: string; icon: keyof typeof ICONS; badge?: number };

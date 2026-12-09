@@ -10,7 +10,8 @@
 | Font | Manrope (bundled with the site) | No calls to Google Fonts, so no visitor data goes to a third party. |
 | Database (Phase 2) | PostgreSQL with Prisma | Reliable, widely supported, and runs on AWS (RDS) with encryption at rest. |
 | Sign-in (Phase 4) | Built-in email + password (PBKDF2-SHA256 hashes, database sessions with HttpOnly cookies, lockout after 5 wrong tries) | Works on Cloudflare Workers with no extra service. Kept in separate tables (`user_credentials`, `sessions`) so AWS Cognito can replace it later. Roles: DENTIST (owner/manager/staff per practice) and ADMIN. |
-| Billing (Phase 5) | Stripe | Dentist subscriptions only. Patients never pay. |
+| Billing (Phase 5) | Stripe Checkout, Billing Portal and webhooks | Dentist subscriptions only. Patients never pay. Card details never touch our servers. Setup in `docs/STRIPE.md`. |
+| Analytics (Phase 5) | First-party `analytics_events` table | No cookies, no IP addresses, no third-party scripts. A visitor hash rotates daily and is dropped when the browser sends Global Privacy Control. Never stores patient details. |
 
 ## Recommended environments
 
@@ -37,7 +38,7 @@ docs/                  Documentation like this file
 ## Privacy rules built into the design
 
 - The ZIP search only checks the ZIP in the browser and passes it in the page address. Nothing is stored yet.
-- No analytics, advertising pixels or third-party scripts are installed. Any added later must never receive patient information.
+- No advertising pixels or third-party scripts are installed. Analytics is first-party (page views, ZIP searches, match previews) and never stores patient details.
 - Practices pay a flat membership, disclosed in the footer and on How It Works. No per-referral fee feature will be switched on without legal review (Nevada NRS 631.3465).
 - Testimonials are marked as samples. Replace them only with real stories collected with written permission.
 
@@ -49,3 +50,18 @@ docs/                  Documentation like this file
 - Patient name and contact details appear only after the practice accepts; each view writes a `referral.patient_viewed` audit log entry.
 - If a practice declines or doesn't answer, the request is NOT passed to the next practice, because the patient only agreed to share with the practices named on their request. Asking the patient about the next practice needs notifications (Phase 6).
 - New practices stay hidden until an admin checks each license on the Nevada State Board of Dental Examiners lookup and approves them (`/admin/verifications`).
+
+## Admin roles (Phase 5)
+
+Checked on the server for every admin page and action (`src/lib/permissions.ts`).
+
+| Role | Can do |
+|---|---|
+| Owner | Everything, including plans and prices, matching rules and the admin team |
+| Operations | Practices, verification, referrals (including patient contact details, logged), compliance logs |
+| Analyst | Reports and read-only lists. Never sees patient names or contact details |
+
+- Every view of a patient's identity by an admin writes a `referral.patient_viewed` audit entry (marked "by admin") (Compliance → Access history).
+- An admin can offer a request to a backup practice only after recording that the patient agreed by phone; that consent is stored like the original one.
+- Matching settings are versioned. Saving creates a new version; older versions can be reactivated.
+- Plan features can't mention referrals or patient volume, so plans stay flat-fee.

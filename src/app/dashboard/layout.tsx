@@ -68,6 +68,18 @@ function StatusBanner({ summary }: { summary: Awaited<ReturnType<typeof getPract
         </p>
       </div>
     );
+  if (summary.membership?.status === "PAST_DUE")
+    return (
+      <div className={`${base} bg-warning-bg text-warning`}>
+        <AlertTriangle className="mt-0.5 size-5 shrink-0" aria-hidden />
+        <p>
+          <strong>Your last membership payment didn&apos;t go through.</strong> Please update your card so requests keep coming.{" "}
+          <Link href="/dashboard/billing" className="font-bold underline">
+            Update billing
+          </Link>
+        </p>
+      </div>
+    );
   if (summary.status === "ACTIVE" && !summary.membership)
     return (
       <div className={`${base} bg-sky text-navy`}>

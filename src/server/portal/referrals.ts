@@ -21,7 +21,7 @@ type Tx = Prisma.TransactionClient | PrismaClient;
  *   about the next practice needs a notification (Phase 6).
  */
 
-async function refreshReferralStatus(tx: Tx, referralId: string) {
+export async function refreshReferralStatus(tx: Tx, referralId: string) {
   const r = await tx.referral.findUnique({
     where: { id: referralId },
     select: { status: true, matches: { select: { status: true, outcome: true } } },

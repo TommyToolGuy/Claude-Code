@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { getDb } from "@/server/db";
+import { getActiveMatchingConfig } from "@/server/matching";
 import { hashPassword } from "@/server/auth/password";
 import { createSession } from "@/server/auth/session";
 import { rateLimit } from "@/server/rate-limit";
@@ -75,6 +76,7 @@ export async function registerPractice(
     slug = `${base}-${i}`;
 
   const passwordHash = await hashPassword(d.password);
+  const defaultCapacity = (await getActiveMatchingConfig()).defaultMonthlyCapacity;
   const [firstName, ...rest] = d.dentistName.split(/\s+/);
 
   let user;
@@ -98,7 +100,7 @@ export async function registerPractice(
           website: d.website,
           status: "PENDING_REVIEW",
           verificationStatus: "UNVERIFIED",
-          monthlyReferralCapacity: 20,
+          monthlyReferralCapacity: defaultCapacity,
           members: { create: { userId: user.id, role: "OWNER" } },
           providers: {
             create: {

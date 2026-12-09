@@ -5,7 +5,8 @@ import { redirect } from "next/navigation";
 import { getDb } from "@/server/db";
 import { getRequestMeta } from "@/server/request-meta";
 import { randomToken, sha256 } from "./password";
-import type { UserRole } from "@/generated/prisma/client";
+import type { AdminRole, UserRole } from "@/generated/prisma/client";
+import { can, type Permission } from "@/lib/permissions";
 
 /**
  * Sign-in sessions.
@@ -24,6 +25,7 @@ export type SessionUser = {
   id: string;
   email: string;
   role: UserRole;
+  adminRole: AdminRole | null;
   firstName: string | null;
   lastName: string | null;
   sessionId: string;
@@ -54,7 +56,7 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
   const db = await getDb();
   const session = await db.session.findUnique({
     where: { tokenHash: await sha256(token) },
-    include: { user: { select: { id: true, email: true, role: true, status: true, firstName: true, lastName: true } } },
+    include: { user: { select: { id: true, email: true, role: true, adminRole: true, status: true, firstName: true, lastName: true } } },
   });
   const now = Date.now();
   if (
@@ -69,8 +71,8 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
   if (now - session.lastSeenAt.getTime() > TOUCH_EVERY_MS) {
     await db.session.update({ where: { id: session.id }, data: { lastSeenAt: new Date(now) } });
   }
-  const { id, email, role, firstName, lastName } = session.user;
-  return { id, email, role, firstName, lastName, sessionId: session.id };
+  const { id, email, role, adminRole, firstName, lastName } = session.user;
+  return { id, email, role, adminRole: role === "ADMIN" ? (adminRole ?? "ANALYST") : null, firstName, lastName, sessionId: session.id };
 });
 
 /** Ends the current session (sign out). Call from a server action. */
@@ -99,4 +101,17 @@ export async function requireUser(roles?: UserRole[]) {
   if (!user) redirect("/login");
   if (roles && !roles.includes(user.role)) redirect("/login?error=forbidden");
   return user;
+}
+
+/** For admin pages and actions: signed in as an admin with this permission, or sent away. */
+export async function requireAdmin(permission: Permission) {
+  const user = await requireUser(["ADMIN"]);
+  if (!can(user.adminRole, permission)) redirect("/admin?denied=1");
+  return user;
+}
+
+/** Same check for server actions that return an error instead of redirecting. */
+export async function adminCan(permission: Permission) {
+  const user = await getCurrentUser();
+  return user && user.role === "ADMIN" && can(user.adminRole, permission) ? user : null;
 }

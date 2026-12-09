@@ -10,6 +10,7 @@ import { getRequestMeta } from "@/server/request-meta";
 import { rateLimit } from "@/server/rate-limit";
 import { acceptReferral, declineReferral, updateReferralOutcome } from "@/server/portal/referrals";
 import { getPracticeSummary } from "@/server/portal/practice";
+import { createCheckout, createPortal } from "@/server/billing/stripe";
 import { DAYS_ORDER, locationSchema, passwordSchema, profileSchema, providerSchema, triState } from "@/lib/dentist-forms";
 import { DECLINE_REASONS } from "@/lib/referral-status";
 import { formObject, invalid, type FormState } from "@/lib/form-state";
@@ -353,4 +354,34 @@ export async function signOutEverywhereAction(): Promise<FormState> {
   const ctx = await requirePractice();
   await endOtherSessions(ctx.user.id, ctx.user.sessionId);
   return { ok: true, message: "Signed out on all other devices." };
+}
+
+// ───────────── Membership billing (Stripe) ─────────────
+
+export async function startCheckoutAction(_prev: FormState, data: FormData): Promise<FormState> {
+  const ctx = await manager();
+  if (!ctx) return NOT_ALLOWED;
+  const plan = z.string().regex(/^[a-z0-9-]{1,40}$/).safeParse(data.get("plan"));
+  if (!plan.success) return { ok: false, error: "Choose a plan." };
+  try {
+    const res = await createCheckout(ctx.dentistId, plan.data);
+    if (!res.ok) return { ok: false, error: res.error };
+    await audit(ctx, "billing.checkout_started", { plan: plan.data });
+    return { ok: true, redirectTo: res.url };
+  } catch (e) {
+    console.error("checkout failed", e);
+    return { ok: false, error: "We couldn't reach the payment service. Please try again in a minute." };
+  }
+}
+
+export async function openBillingPortalAction(): Promise<FormState> {
+  const ctx = await manager();
+  if (!ctx) return NOT_ALLOWED;
+  try {
+    const res = await createPortal(ctx.dentistId);
+    return res.ok ? { ok: true, redirectTo: res.url } : { ok: false, error: res.error };
+  } catch (e) {
+    console.error("billing portal failed", e);
+    return { ok: false, error: "We couldn't reach the payment service. Please try again in a minute." };
+  }
 }

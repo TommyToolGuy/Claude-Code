@@ -74,6 +74,12 @@ export function formatDateTime(d: Date | null | undefined) {
   return d.toLocaleString("en-US", { timeZone: "America/Los_Angeles", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
+/** Date only, with the year (for dates months away such as renewals and deletion dates). */
+export function formatDate(d: Date | null | undefined) {
+  if (!d) return "";
+  return d.toLocaleDateString("en-US", { timeZone: "America/Los_Angeles", month: "short", day: "numeric", year: "numeric" });
+}
+
 export function timeLeft(d: Date | null | undefined) {
   if (!d) return null;
   const ms = d.getTime() - Date.now();

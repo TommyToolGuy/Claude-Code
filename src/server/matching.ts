@@ -1,10 +1,13 @@
 import "server-only";
 import { getDb } from "./db";
 import { boundingBox } from "@/lib/geo";
+import { REFERRAL_ELIGIBLE_STATUSES } from "@/lib/stripe-mapping";
 import { parseWeights, rankCandidates, type Candidate, type MatchRequest, type MatchingConfig } from "@/lib/matching/engine";
 
 /** The active admin-configured matching rules (falls back to the spec's defaults). */
-export async function getActiveMatchingConfig(): Promise<MatchingConfig & { version: number; offerExpiryHours: number }> {
+export async function getActiveMatchingConfig(): Promise<
+  MatchingConfig & { version: number; offerExpiryHours: number; maxPracticesPerReferral: number; defaultMonthlyCapacity: number }
+> {
   const db = await getDb();
   const row = await db.matchingConfig.findFirst({ where: { isActive: true }, orderBy: { version: "desc" } });
   return {
@@ -12,6 +15,8 @@ export async function getActiveMatchingConfig(): Promise<MatchingConfig & { vers
     weights: parseWeights(row?.weights),
     maxDistanceMiles: row?.maxDistanceMiles ?? 25,
     offerExpiryHours: row?.offerExpiryHours ?? 48,
+    maxPracticesPerReferral: Math.min(3, Math.max(1, row?.maxPracticesPerReferral ?? 3)),
+    defaultMonthlyCapacity: row?.defaultMonthlyCapacity ?? 20,
   };
 }
 
@@ -43,7 +48,7 @@ export async function findMatches(req: MatchRequest) {
           insurance: { include: { insurancePlan: { select: { slug: true, isActive: true } } } },
           providers: { select: { specialty: true, verificationStatus: true } },
           subscriptions: {
-            where: { status: { in: ["ACTIVE", "TRIALING"] }, OR: [{ currentPeriodEnd: null }, { currentPeriodEnd: { gte: now } }] },
+            where: { status: { in: REFERRAL_ELIGIBLE_STATUSES }, OR: [{ currentPeriodEnd: null }, { currentPeriodEnd: { gte: now } }] },
             select: { id: true },
           },
           _count: {

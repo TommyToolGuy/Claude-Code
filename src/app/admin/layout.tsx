@@ -1,24 +1,41 @@
 import type { Metadata } from "next";
 import { LogOut } from "lucide-react";
 import { Container } from "@/components/ui/section";
-import { PortalNav } from "@/components/portal/portal-nav";
+import { PortalNav, type PortalNavItem } from "@/components/portal/portal-nav";
 import { requireUser } from "@/server/auth/session";
+import { getDb } from "@/server/db";
+import { can, ADMIN_ROLE_LABELS, type Permission } from "@/lib/permissions";
 import { logoutAction } from "@/app/login/actions";
 
 export const metadata: Metadata = { title: { template: "%s | Admin", default: "Admin" }, robots: { index: false } };
 
 export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   const admin = await requireUser(["ADMIN"]);
+  const db = await getDb();
+  const pending = await db.dentist.count({ where: { verificationStatus: "PENDING" } });
+
+  const all: (PortalNavItem & { perm: Permission })[] = [
+    { href: "/admin", label: "Overview", icon: "overview", perm: "analytics.view" },
+    { href: "/admin/verifications", label: "Verification queue", icon: "queue", badge: pending, perm: "dentists.manage" },
+    { href: "/admin/dentists", label: "Practices", icon: "profile", perm: "dentists.view" },
+    { href: "/admin/referrals", label: "Referrals", icon: "referrals", perm: "referrals.view" },
+    { href: "/admin/matching", label: "Matching rules", icon: "matching", perm: "matching.manage" },
+    { href: "/admin/subscriptions", label: "Plans & subscriptions", icon: "billing", perm: "billing.view" },
+    { href: "/admin/analytics", label: "Analytics", icon: "analytics", perm: "analytics.view" },
+    { href: "/admin/compliance", label: "Compliance", icon: "compliance", perm: "compliance.view" },
+    { href: "/admin/team", label: "Admin team", icon: "team", perm: "team.manage" },
+  ];
+  const items = all.filter((i) => can(admin.adminRole, i.perm));
+
   return (
     <div className="bg-sky-50 py-8 md:py-12">
       <Container className="grid gap-8 lg:grid-cols-[250px_1fr]">
         <aside className="lg:sticky lg:top-24 lg:self-start">
           <div className="mb-4 hidden lg:block">
-            <p className="text-xs font-bold uppercase tracking-wider text-ink-muted">Admin</p>
+            <p className="text-xs font-bold uppercase tracking-wider text-ink-muted">Admin · {admin.adminRole ? ADMIN_ROLE_LABELS[admin.adminRole].label : ""}</p>
             <p className="mt-1 truncate font-extrabold text-navy">{admin.email}</p>
           </div>
-          <PortalNav label="Admin" items={[{ href: "/admin/verifications", label: "Verification queue", icon: "queue" }]} />
-          <p className="mt-4 hidden px-3.5 text-xs text-ink-muted lg:block">The full admin dashboard arrives in Phase 5.</p>
+          <PortalNav label="Admin" items={items} />
           <form action={logoutAction} className="mt-3">
             <button type="submit" className="flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-ink-muted hover:bg-sky hover:text-navy">
               <LogOut className="size-4.5" aria-hidden /> Sign out

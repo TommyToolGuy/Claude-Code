@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { ActionForm } from "@/components/forms/action-form";
 import { CheckboxField, TextArea, TextField } from "@/components/forms/fields";
 import { PageHeader, Panel, formatDateTime } from "@/components/portal/ui";
-import { requireUser } from "@/server/auth/session";
+import { requireAdmin } from "@/server/auth/session";
 import { getPracticeForReview } from "@/server/admin/verification";
 import { approvePracticeAction, rejectPracticeAction } from "../../actions";
 
@@ -14,7 +14,7 @@ export const metadata = { title: "Review practice" };
 const LOOKUP_URL = "https://www.dental.nv.gov/licensee-look-up--certification/";
 
 export default async function ReviewPracticePage({ params }: PageProps<"/admin/verifications/[id]">) {
-  await requireUser(["ADMIN"]);
+  await requireAdmin("dentists.manage");
   const { id } = await params;
   const d = await getPracticeForReview(id);
   if (!d) notFound();

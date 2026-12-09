@@ -117,3 +117,8 @@ export async function getBilling(ctx: PracticeContext) {
     include: { plan: { select: { name: true, monthlyPriceCents: true } } },
   });
 }
+
+export async function getInvoices(ctx: PracticeContext) {
+  const db = await getDb();
+  return db.billingInvoice.findMany({ where: { dentistId: ctx.dentistId }, orderBy: { createdAt: "desc" }, take: 24 });
+}

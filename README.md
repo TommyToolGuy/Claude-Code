@@ -16,7 +16,10 @@ To put the site online with Cloudflare, follow `docs/DEPLOY-CLOUDFLARE.md`.
 Sample sign-ins on your computer (created by `npm run db:seed`, local database only):
 - Dentist: `dentist@example.com` / `Smile702-dentist-dev!` (Juniper Ridge Family Dental, with sample referrals)
 - Practice waiting for review: `pending@example.com` / `Smile702-dentist-dev!`
-- Admin: `admin@example.com` / `Smile702-admin-dev!` (verification queue at /admin)
+- Admin (Owner): `admin@example.com` / `Smile702-admin-dev!` (full admin dashboard at /admin)
+- Admin (Analyst, read-only, no patient identity): `analyst@example.com` / `Smile702-admin-dev!`
+
+Stripe billing is optional locally; see `docs/STRIPE.md`.
 
 Other commands: `npm run build` (production build), `npm run lint` (code checks), `npm test` (automated tests). See `docs/DATABASE.md` for database commands.
 
@@ -28,8 +31,8 @@ Other commands: `npm run build` (production build), `npm run lint` (code checks)
 | 2 | Database, schema, migrations, sample data, dentist profiles, location search | Done |
 | 3 | Patient intake wizard, referrals, matching engine, search results | Done |
 | 4 | Dentist registration, dashboard, verification, referral management | Done |
-| 5 | Admin dashboard, roles, analytics, subscriptions | Next |
-| 6 | Integrations, notifications, security controls, consent workflows | |
+| 5 | Admin dashboard, roles, analytics, subscriptions | Done |
+| 6 | Integrations, notifications, security controls, consent workflows | Next |
 | 7 | Full testing and deployment documentation | |
 
 Pages from later phases show an "In development" screen so no link is broken.

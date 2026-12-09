@@ -4,6 +4,7 @@ import { getDb } from "@/server/db";
 import { findMatches } from "@/server/matching";
 import { resolveZip } from "@/server/practices";
 import { rateLimit } from "@/server/rate-limit";
+import { recordEvent } from "@/server/analytics";
 import { getRequestMeta } from "@/server/request-meta";
 import { CONSENT_VERSION, TERMS_CONSENT_TEXT, contactConsentText, shareConsentText } from "@/content/consent";
 import { fieldErrors, matchRequestSchema, submitSchema, type MatchRequestInput, type SubmitInput } from "@/lib/intake";
@@ -59,6 +60,7 @@ export async function previewMatches(raw: MatchRequestInput): Promise<PreviewRes
   if (!parsed.success) return { ok: false, error: "Please check your answers.", fields: fieldErrors(parsed.error) };
 
   try {
+    await recordEvent({ type: "match_preview", path: "/find-a-dentist", zip: parsed.data.zip, serviceSlug: parsed.data.service });
     const r = await runMatching(parsed.data);
     if ("error" in r) return { ok: false, error: r.error! };
     return {
@@ -66,7 +68,7 @@ export async function previewMatches(raw: MatchRequestInput): Promise<PreviewRes
       inServiceArea: r.origin.inServiceArea,
       city: r.origin.city,
       notice: r.notice,
-      matches: r.matches.slice(0, MAX_RESULTS).map((m, i) => ({
+      matches: r.matches.slice(0, Math.min(MAX_RESULTS, r.config.maxPracticesPerReferral)).map((m, i) => ({
         locationId: m.candidate.locationId,
         practiceSlug: m.display.practiceSlug,
         practiceName: m.display.practiceName,
@@ -119,7 +121,7 @@ export async function submitReferral(raw: SubmitInput): Promise<SubmitResult> {
         ? await db.insurancePlan.findFirst({ where: { slug: input.request.insurancePlan, isActive: true } })
         : null;
 
-    const top = r.matches.slice(0, MAX_RESULTS);
+    const top = r.matches.slice(0, Math.min(MAX_RESULTS, r.config.maxPracticesPerReferral));
     const now = new Date();
     const reference = newReference();
     const base = {

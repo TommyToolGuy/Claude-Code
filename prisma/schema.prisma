@@ -38,6 +38,15 @@ enum UserRole {
   ADMIN
 }
 
+/// What an admin may do. OWNER: everything. OPERATIONS: practices, referrals,
+/// verification (no billing settings, matching rules or team). ANALYST: reports
+/// only, never patient identity.
+enum AdminRole {
+  OWNER
+  OPERATIONS
+  ANALYST
+}
+
 enum UserStatus {
   ACTIVE
   INVITED
@@ -187,6 +196,7 @@ model User {
   id          String     @id @default(cuid())
   email       String     @unique
   role        UserRole
+  adminRole   AdminRole? @map("admin_role") // only for role ADMIN
   status      UserStatus @default(ACTIVE)
   authSubject String?    @unique @map("auth_subject") // ID from the sign-in provider (e.g. Cognito "sub")
   firstName   String?    @map("first_name")
@@ -258,6 +268,7 @@ model Dentist {
   // (their capacity), never tied to how much they pay.
   monthlyReferralCapacity Int?               @map("monthly_referral_capacity")
   isSampleData            Boolean            @default(false) @map("is_sample_data") // fictional development data
+  stripeCustomerId        String?            @unique @map("stripe_customer_id")
   createdAt               DateTime           @default(now()) @map("created_at")
   updatedAt               DateTime           @updatedAt @map("updated_at")
 
@@ -271,6 +282,7 @@ model Dentist {
   reviews        Review[]
   consentRecords ConsentRecord[]
   agreements     AgreementAcceptance[]
+  invoices       BillingInvoice[]
 
   @@index([status, verificationStatus])
   @@map("dentists")
@@ -540,16 +552,18 @@ model ReferralEvent {
 
 /// Admin-configurable matching weights and rules (one active version at a time).
 model MatchingConfig {
-  id               String   @id @default(cuid())
-  version          Int      @unique
-  isActive         Boolean  @default(false) @map("is_active")
-  weights          Json // { proximity: 30, specialty: 30, insurance: 20, availability: 10, network: 10 }
-  maxDistanceMiles Float    @default(25) @map("max_distance_miles")
-  offerExpiryHours Int      @default(48) @map("offer_expiry_hours")
-  notes            String?
-  createdById      String?  @map("created_by_id")
-  createdAt        DateTime @default(now()) @map("created_at")
-  updatedAt        DateTime @updatedAt @map("updated_at")
+  id                      String   @id @default(cuid())
+  version                 Int      @unique
+  isActive                Boolean  @default(false) @map("is_active")
+  weights                 Json // { proximity: 30, specialty: 30, insurance: 20, availability: 10, network: 10 }
+  maxDistanceMiles        Float    @default(25) @map("max_distance_miles")
+  offerExpiryHours        Int      @default(48) @map("offer_expiry_hours")
+  maxPracticesPerReferral Int      @default(3) @map("max_practices_per_referral") // for "up to N practices" requests
+  defaultMonthlyCapacity  Int      @default(20) @map("default_monthly_capacity") // starting capacity for new practices
+  notes                   String?
+  createdById             String?  @map("created_by_id")
+  createdAt               DateTime @default(now()) @map("created_at")
+  updatedAt               DateTime @updatedAt @map("updated_at")
 
   createdBy User? @relation(fields: [createdById], references: [id], onDelete: SetNull)
 
@@ -587,12 +601,15 @@ model Subscription {
   currentPeriodStart   DateTime?          @map("current_period_start")
   currentPeriodEnd     DateTime?          @map("current_period_end")
   cancelAtPeriodEnd    Boolean            @default(false) @map("cancel_at_period_end")
+  source               String             @default("stripe") // "stripe" or "manual" (granted by an admin, e.g. founding member)
+  notes                String?
   canceledAt           DateTime?          @map("canceled_at")
   createdAt            DateTime           @default(now()) @map("created_at")
   updatedAt            DateTime           @updatedAt @map("updated_at")
 
-  dentist Dentist          @relation(fields: [dentistId], references: [id], onDelete: Cascade)
-  plan    SubscriptionPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
+  dentist  Dentist          @relation(fields: [dentistId], references: [id], onDelete: Cascade)
+  plan     SubscriptionPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
+  invoices BillingInvoice[]
 
   @@index([dentistId, status])
   @@map("subscriptions")
@@ -744,4 +761,60 @@ model AgreementAcceptance {
   @@index([userId])
   @@index([dentistId])
   @@map("agreement_acceptances")
+}
+
+// ───────────────────────────── Billing (Stripe) ─────────────────────────────
+// Only practice billing data. Never any patient information.
+
+model BillingInvoice {
+  id               String    @id @default(cuid())
+  dentistId        String    @map("dentist_id")
+  subscriptionId   String?   @map("subscription_id")
+  stripeInvoiceId  String    @unique @map("stripe_invoice_id")
+  number           String?
+  status           String // draft, open, paid, uncollectible, void
+  amountDueCents   Int       @map("amount_due_cents")
+  amountPaidCents  Int       @map("amount_paid_cents")
+  currency         String    @default("usd")
+  hostedInvoiceUrl String?   @map("hosted_invoice_url")
+  periodStart      DateTime? @map("period_start")
+  periodEnd        DateTime? @map("period_end")
+  paidAt           DateTime? @map("paid_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  dentist      Dentist       @relation(fields: [dentistId], references: [id], onDelete: Cascade)
+  subscription Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+
+  @@index([dentistId, createdAt])
+  @@index([paidAt])
+  @@map("billing_invoices")
+}
+
+/// Stripe webhook events already handled (Stripe can send the same event more than once).
+model StripeEvent {
+  id          String   @id // Stripe event id, e.g. evt_...
+  type        String
+  processedAt DateTime @default(now()) @map("processed_at")
+
+  @@map("stripe_events")
+}
+
+// ───────────────────────────── Analytics ─────────────────────────────
+// First-party, privacy-first counts. No cookies, no IP addresses, no names.
+// visitorHash is a one-way hash that changes every day, so a visitor can be
+// counted once per day but never followed across days.
+
+model AnalyticsEvent {
+  id          String   @id @default(cuid())
+  type        String // page_view, zip_search, match_preview
+  path        String? // page path without query string
+  zip         String?
+  serviceSlug String?  @map("service_slug")
+  visitorHash String?  @map("visitor_hash")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@index([type, createdAt])
+  @@index([createdAt])
+  @@map("analytics_events")
 }

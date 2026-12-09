@@ -2,13 +2,13 @@ import Link from "next/link";
 import { BadgeCheck, ChevronRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState, PageHeader, formatDateTime } from "@/components/portal/ui";
-import { requireUser } from "@/server/auth/session";
+import { requireAdmin } from "@/server/auth/session";
 import { getVerificationQueue } from "@/server/admin/verification";
 
 export const metadata = { title: "Verification queue" };
 
 export default async function VerificationQueuePage({ searchParams }: PageProps<"/admin/verifications">) {
-  await requireUser(["ADMIN"]);
+  await requireAdmin("dentists.manage");
   const [queue, sp] = await Promise.all([getVerificationQueue(), searchParams]);
   return (
     <>

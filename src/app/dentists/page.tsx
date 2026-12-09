@@ -10,6 +10,7 @@ import { Container } from "@/components/ui/section";
 import { siteConfig } from "@/config/site";
 import { parseSearchFilters, RADIUS_OPTIONS } from "@/lib/search-params";
 import { getFilterOptions, searchPractices } from "@/server/practices";
+import { recordEvent } from "@/server/analytics";
 
 export const metadata: Metadata = {
   title: "Browse Dentists Near You",
@@ -54,6 +55,7 @@ async function SearchArea({ searchParams, part }: { searchParams: PageProps<"/de
   const options = await getFilterOptions();
   const zipError = parsed.success ? undefined : parsed.error.issues.find((i) => i.path[0] === "zip")?.message;
   const values = parsed.success ? parsed.data : { radius: 10, emergency: false, accepting: false };
+  if (parsed.success && parsed.data.zip) await recordEvent({ type: "zip_search", path: "/dentists", zip: parsed.data.zip, serviceSlug: parsed.data.service });
 
   if (part === "form") {
     return <SearchForm className="mt-8" values={values} zipError={zipError} {...options} />;
