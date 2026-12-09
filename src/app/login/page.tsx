@@ -32,6 +32,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           </span>
           <h1 className="mt-5 text-3xl font-extrabold">Practice sign in</h1>
           <p className="mt-2 text-ink-muted">For participating dental practices and {siteConfig.name} staff.</p>
+          {sp.reset && <p className="mt-5 rounded-2xl bg-teal-100 px-4 py-3 text-sm font-semibold text-teal-700">Your password was changed. Please sign in.</p>}
           {sp.signedOut && <p className="mt-5 rounded-2xl bg-teal-100 px-4 py-3 text-sm font-semibold text-teal-700">You&apos;re signed out.</p>}
           {error && <p className="mt-5 rounded-2xl bg-warning-bg px-4 py-3 text-sm font-semibold text-warning">{error}</p>}
           <ActionForm action={loginAction} submitLabel="Sign in" className="mt-7">
@@ -47,11 +48,9 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
               </Link>
             </p>
             <p>
-              Forgot your password? Call us at{" "}
-              <a href={siteConfig.phoneHref} className="font-bold text-brand hover:underline">
-                {siteConfig.phone}
-              </a>
-              . Email password reset is coming soon.
+              <Link href="/login/forgot" className="font-bold text-brand hover:underline">
+                Forgot your password?
+              </Link>
             </p>
           </div>
         </Card>

@@ -383,6 +383,8 @@ async function main() {
   const localDb = /@(localhost|127\.0\.0\.1)[:/]/.test(process.env.DATABASE_URL ?? "");
   const adminPassword = process.env.SEED_ADMIN_PASSWORD ?? (localDb ? "Smile702-admin-dev!" : null);
   const dentistPassword = process.env.SEED_DENTIST_PASSWORD ?? (localDb ? "Smile702-dentist-dev!" : null);
+  // Local development only: clear rate-limit counters so repeated test runs start fresh.
+  if (localDb) await db.rateLimit.deleteMany();
 
   async function upsertLogin(
     email: string,
@@ -401,7 +403,8 @@ async function main() {
       const passwordHash = await hashPassword(password);
       await db.userCredential.upsert({
         where: { userId: user.id },
-        update: { passwordHash, failedLoginCount: 0, lockedUntil: null },
+        // Re-seeding resets sample logins, including two-step sign-in (set up again at first sign-in).
+        update: { passwordHash, failedLoginCount: 0, lockedUntil: null, totpSecretEnc: null, totpPendingEnc: null, totpEnabledAt: null, totpLastStep: null },
         create: { userId: user.id, passwordHash },
       });
     }

@@ -1,4 +1,5 @@
 import "server-only";
+import { afterOfferClosed, notifyPatientAccepted } from "@/server/referral-flow";
 import { getDb } from "@/server/db";
 import { getRequestMeta } from "@/server/request-meta";
 import { deriveReferralStatus, FINAL_OUTCOMES } from "@/lib/referral-status";
@@ -43,14 +44,18 @@ export async function expireStaleOffers() {
     select: { id: true, referralId: true },
     take: 200,
   });
+  let expired = 0;
   for (const m of stale) {
     await db.$transaction(async (tx) => {
       const res = await tx.referralMatch.updateMany({ where: { id: m.id, status: "OFFERED" }, data: { status: "EXPIRED" } });
       if (!res.count) return;
+      expired++;
       await tx.referralEvent.create({ data: { referralId: m.referralId, matchId: m.id, type: "expired" } });
       await refreshReferralStatus(tx, m.referralId);
+      await afterOfferClosed(tx, m.referralId);
     });
   }
+  return expired;
 }
 
 export type InboxTab = "new" | "active" | "history";
@@ -197,6 +202,7 @@ export async function acceptReferral(ctx: PracticeContext, matchId: string): Pro
     }
     await tx.referralEvent.create({ data: { referralId: m.referralId, matchId: m.id, actorUserId: ctx.user.id, type: "accepted" } });
     await refreshReferralStatus(tx, m.referralId);
+    await notifyPatientAccepted(tx, m.referralId);
     await audit(tx, ctx, "referral.accepted", m.referralId, { matchId: m.id, dentistId: ctx.dentistId });
     return { ok: true };
   });
@@ -219,6 +225,7 @@ export async function declineReferral(ctx: PracticeContext, matchId: string, rea
       data: { referralId: m.referralId, matchId: m.id, actorUserId: ctx.user.id, type: "declined", data: { reason } },
     });
     await refreshReferralStatus(tx, m.referralId);
+    await afterOfferClosed(tx, m.referralId);
     await audit(tx, ctx, "referral.declined", m.referralId, { matchId: m.id, dentistId: ctx.dentistId, reason });
     return { ok: true };
   });

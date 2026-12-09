@@ -1,21 +1,38 @@
 import "server-only";
+import { getDb } from "@/server/db";
 
 /**
- * Simple in-memory rate limiter (per server instance).
- * Good enough for development and a single server. Before launch on Cloudflare,
- * pair it with Cloudflare's built-in Rate Limiting rules (see docs/DEPLOY-CLOUDFLARE.md),
- * because each Worker instance has its own memory.
+ * Rate limiting shared by every server or Cloudflare Worker instance, stored in
+ * the database (one row per key). A single atomic SQL statement counts the hit
+ * and starts a new window when the old one has passed.
+ *
+ * If the database can't be reached the request is allowed (and logged), so a
+ * database hiccup never locks everyone out. Cloudflare's own rate limiting
+ * rules sit in front of this in production (docs/SECURITY.md).
  */
-const buckets = new Map<string, { count: number; resetAt: number }>();
-
-export function rateLimit(key: string, limit: number, windowMs: number) {
-  const now = Date.now();
-  const b = buckets.get(key);
-  if (!b || b.resetAt <= now) {
-    buckets.set(key, { count: 1, resetAt: now + windowMs });
-    if (buckets.size > 10_000) for (const [k, v] of buckets) if (v.resetAt <= now) buckets.delete(k);
+export async function rateLimit(key: string, limit: number, windowMs: number): Promise<{ ok: boolean; retryAfterSeconds?: number }> {
+  try {
+    const db = await getDb();
+    const seconds = Math.max(1, Math.round(windowMs / 1000));
+    const rows = await db.$queryRaw<{ count: number; window_start: Date }[]>`
+      INSERT INTO rate_limits (key, window_start, count) VALUES (${key.slice(0, 200)}, now(), 1)
+      ON CONFLICT (key) DO UPDATE SET
+        count = CASE WHEN rate_limits.window_start < now() - make_interval(secs => ${seconds}) THEN 1 ELSE rate_limits.count + 1 END,
+        window_start = CASE WHEN rate_limits.window_start < now() - make_interval(secs => ${seconds}) THEN now() ELSE rate_limits.window_start END
+      RETURNING count, window_start`;
+    const row = rows[0];
+    if (!row || row.count <= limit) return { ok: true };
+    const retry = Math.ceil((new Date(row.window_start).getTime() + windowMs - Date.now()) / 1000);
+    return { ok: false, retryAfterSeconds: Math.max(1, retry) };
+  } catch (e) {
+    console.error("rate limit check failed; allowing request", e);
     return { ok: true };
   }
-  b.count += 1;
-  return { ok: b.count <= limit, retryAfterSeconds: Math.ceil((b.resetAt - now) / 1000) };
+}
+
+/** Removes counters whose window ended long ago. Called by the scheduled job. */
+export async function pruneRateLimits() {
+  const db = await getDb();
+  const { count } = await db.rateLimit.deleteMany({ where: { windowStart: { lt: new Date(Date.now() - 24 * 3_600_000) } } });
+  return count;
 }

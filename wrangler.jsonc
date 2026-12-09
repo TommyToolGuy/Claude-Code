@@ -2,7 +2,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "smile702",
-  "main": ".open-next/worker.js",
+  "main": "cloudflare/worker.ts",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": {
@@ -22,5 +22,7 @@
       "localConnectionString": "postgresql://smile702:devpassword@localhost:5432/smile702"
     }
   ],
+  // Housekeeping every 15 minutes: expire offers, reminders, message retries, data deletion.
+  "triggers": { "crons": ["*/15 * * * *"] },
   "observability": { "enabled": true }
 }

@@ -65,3 +65,13 @@ Checked on the server for every admin page and action (`src/lib/permissions.ts`)
 - An admin can offer a request to a backup practice only after recording that the patient agreed by phone; that consent is stored like the original one.
 - Matching settings are versioned. Saving creates a new version; older versions can be reactivated.
 - Plan features can't mention referrals or patient volume, so plans stay flat-fee.
+
+## Notifications, privacy and security (Phase 6)
+
+- **Outbox:** `src/server/notify` queues email/SMS rows in the same database transaction as the change, sends them after the response (`after()`), and the scheduled job retries failures. Providers: Amazon SES and Twilio over plain HTTPS (`src/lib/messaging.ts`); default "log" mode sends nothing. Wording in `src/lib/notification-templates.ts` never includes health details.
+- **Referral flow:** `src/server/referral-flow.ts` tells practices about offers, tells patients about acceptance, and when no practice is still considering a request, asks the patient (by private link) to choose a backup practice. A backup never receives anything until the patient ticks the consent for that named practice.
+- **Patient private links:** `/request/<token>` (hash stored, 60 days) show status and who received the information, and let the patient cancel or delete. Deleting erases identity, revokes consents, withdraws open offers and asks practices that accepted to delete their copy (NRS 603A.515).
+- **Privacy requests:** `/privacy/request` → Admin → Privacy & messages, with 45-day deadlines and step-by-step guidance.
+- **Two-step sign-in:** TOTP (`src/lib/totp.ts`), secrets AES-GCM encrypted (`src/server/crypto.ts`). Required for admins in production.
+- **Scheduled jobs:** `src/server/jobs.ts` via `POST /api/cron` (Cloudflare Cron Trigger every 15 minutes through `cloudflare/worker.ts`).
+- **Security headers:** CSP and private-page headers in `next.config.ts`. Rate limits are database-backed so they hold across Worker instances.

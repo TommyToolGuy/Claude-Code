@@ -14,7 +14,8 @@ export type Permission =
   | "matching.manage" // matching weights, coverage, limits
   | "billing.view"
   | "billing.manage" // plans, prices, manual memberships
-  | "compliance.view" // consent records and audit logs
+  | "compliance.view" // consent records, audit logs, sent messages
+  | "support.manage" // privacy requests and contact messages (contain personal details)
   | "team.manage"; // add or change admin accounts
 
 const MATRIX: Record<AdminRole, Permission[]> = {
@@ -29,9 +30,10 @@ const MATRIX: Record<AdminRole, Permission[]> = {
     "billing.view",
     "billing.manage",
     "compliance.view",
+    "support.manage",
     "team.manage",
   ],
-  OPERATIONS: ["analytics.view", "dentists.view", "dentists.manage", "referrals.view", "referrals.view_identity", "referrals.manage", "billing.view", "compliance.view"],
+  OPERATIONS: ["analytics.view", "dentists.view", "dentists.manage", "referrals.view", "referrals.view_identity", "referrals.manage", "billing.view", "compliance.view", "support.manage"],
   ANALYST: ["analytics.view", "dentists.view", "referrals.view", "billing.view"],
 };
 

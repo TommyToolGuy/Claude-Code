@@ -59,6 +59,7 @@ export const footerNav: { heading: string; links: NavItem[] }[] = [
     links: [
       { label: "About Us", href: "/about" },
       { label: "Contact", href: "/contact" },
+      { label: "Your Privacy Choices", href: "/privacy/request" },
     ],
   },
   {

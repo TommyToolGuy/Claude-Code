@@ -39,6 +39,14 @@ The site runs on **Cloudflare Workers** (using the OpenNext adapter). The databa
    ```
    (If the Worker doesn't exist yet, Wrangler offers to create it. Say yes.)
 
+   Then add the other secrets the same way (each command asks you to paste the value):
+   ```
+   npx wrangler secret put APP_ENCRYPTION_KEY     # openssl rand -base64 32  (save a copy in your password manager)
+   npx wrangler secret put CRON_SECRET            # openssl rand -hex 24
+   npx wrangler secret put NEXT_PUBLIC_SITE_URL   # https://yourdomain.com (used in email links)
+   ```
+   Email, text and Stripe keys are added the same way when you're ready: see `docs/NOTIFICATIONS.md` and `docs/STRIPE.md`.
+
 6. **Deploy:**
    ```
    npm run cf:deploy
@@ -74,6 +82,8 @@ Opens a local copy that runs the same way Cloudflare does, at http://localhost:8
 
 ## Technical notes
 
-- `DEPLOY_TARGET=cloudflare` (set by the `cf:*` scripts) swaps in a Workers build of the Prisma database client (`src/generated/prisma-cf`, "small" query compiler) and trims build tools out of the upload (`outputFileTracingExcludes` in `next.config.ts`). Upload size as of this build: about 10.5 MB uncompressed (limit 64 MB).
+- `DEPLOY_TARGET=cloudflare` (set by the `cf:*` scripts) swaps in a Workers build of the Prisma database client (`src/generated/prisma-cf`, "small" query compiler) and trims build tools out of the upload (`outputFileTracingExcludes` in `next.config.ts`). 
 - Each request gets its own database client, as Workers require. Hyperdrive pools the actual connections.
+- The Worker entry is `cloudflare/worker.ts`: it reuses OpenNext's handler for web requests and adds a `scheduled()` handler. The Cron Trigger in `wrangler.jsonc` (every 15 minutes) calls `POST /api/cron` with `CRON_SECRET`, which expires unanswered offers, sends reminders, retries failed messages and deletes data past its retention date. Test locally with `npx wrangler dev --test-scheduled` and open `/__scheduled`.
+- Upload size as of Phase 6: about 13.3 MB uncompressed (3.4 MB compressed). Since September 2026 Cloudflare's only size limit is 64 MB uncompressed on every plan, so size isn't a concern. Workers Paid ($5/month) is still recommended because the free plan allows only 10 ms of CPU time per request.
 - Next.js "Cache Components" is turned off until the adapter supports it.

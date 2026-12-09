@@ -17,7 +17,7 @@ const TABS = [
   { key: "retention", label: "Retention" },
 ] as const;
 
-const CONSENT_TYPES = ["TERMS_OF_SERVICE", "PRIVACY_POLICY", "SHARE_WITH_PRACTICE", "SHARE_WITH_MULTIPLE_PRACTICES", "CONTACT_BY_EMAIL", "CONTACT_BY_SMS", "CONTACT_BY_PHONE"];
+const CONSENT_TYPES = ["TERMS_OF_SERVICE", "PRIVACY_POLICY", "SHARE_WITH_PRACTICE", "SHARE_WITH_MULTIPLE_PRACTICES", "CONTACT_BY_EMAIL", "CONTACT_BY_SMS", "CONTACT_BY_PHONE", "STATUS_UPDATES_BY_SMS"];
 
 export default async function CompliancePage({ searchParams }: PageProps<"/admin/compliance">) {
   const admin = await requireAdmin("compliance.view");

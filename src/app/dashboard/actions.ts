@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { phoneSchema } from "@/lib/intake";
+import { geocodeAddress } from "@/lib/geocode";
 import { getDb } from "@/server/db";
 import { requirePractice, requirePracticeManager, type PracticeContext } from "@/server/auth/practice";
 import { endOtherSessions } from "@/server/auth/session";
@@ -159,6 +161,9 @@ export async function saveLocationAction(_prev: FormState, data: FormData): Prom
   const anyOpen = Object.keys(hours).length > 0;
   const now = new Date();
   const addressChanged = !existing || existing.zip !== l.zip || existing.addressLine1 !== l.addressLine1;
+  const geo = addressChanged
+    ? await geocodeAddress({ addressLine1: l.addressLine1, city: l.city, state: "NV", zip: l.zip }, zip, process.env.GOOGLE_MAPS_API_KEY)
+    : null;
 
   const values = {
     name: l.name,
@@ -173,14 +178,14 @@ export async function saveLocationAction(_prev: FormState, data: FormData): Prom
     hours: anyOpen ? hours : undefined,
     hoursConfirmedAt: anyOpen ? now : null,
     isActive: existing ? l.isActive === "on" : true,
-    ...(addressChanged ? { latitude: zip.latitude, longitude: zip.longitude, geocodeSource: "zip_centroid" } : {}),
+    ...(addressChanged ? { latitude: geo!.latitude, longitude: geo!.longitude, geocodeSource: geo!.source } : {}),
   };
 
   await db.$transaction(async (tx) => {
     const saved = existing
       ? await tx.dentistLocation.update({ where: { id: existing.id }, data: values })
       : await tx.dentistLocation.create({
-          data: { ...values, dentistId: ctx.dentistId, latitude: zip.latitude, longitude: zip.longitude, state: "NV" },
+          data: { ...values, dentistId: ctx.dentistId, latitude: geo!.latitude, longitude: geo!.longitude, geocodeSource: geo!.source, state: "NV" },
         });
     const count = await tx.dentistLocation.count({ where: { dentistId: ctx.dentistId, isPrimary: true, isActive: true, id: { not: saved.id } } });
     if (l.isPrimary === "on" || count === 0) {
@@ -328,10 +333,21 @@ export async function saveAccountAction(_prev: FormState, data: FormData): Promi
   return { ok: true, message: "Saved." };
 }
 
+export async function saveAlertPhoneAction(_prev: FormState, data: FormData): Promise<FormState> {
+  const ctx = await requirePracticeManager();
+  const parsed = z.object({ alertPhone: phoneSchema }).safeParse(formObject(data));
+  if (!parsed.success) return invalid(parsed.error);
+  const db = await getDb();
+  await db.dentist.update({ where: { id: ctx.dentistId }, data: { alertPhone: parsed.data.alertPhone || null } });
+  await db.auditLog.create({ data: { actorUserId: ctx.user.id, actorRole: "DENTIST", action: "practice.alert_phone_updated", entityType: "dentist", entityId: ctx.dentistId } });
+  revalidatePath("/dashboard/settings");
+  return { ok: true, message: parsed.data.alertPhone ? "Saved. New-request alerts will be texted to this number." : "Text alerts are off." };
+}
+
 export async function changePasswordAction(_prev: FormState, data: FormData): Promise<FormState> {
   const ctx = await requirePractice();
   const meta = await getRequestMeta();
-  if (!rateLimit(`pw:${ctx.user.id}`, 5, 15 * 60_000).ok) return { ok: false, error: "Too many attempts. Please wait a few minutes." };
+  if (!(await rateLimit(`pw:${ctx.user.id}`, 5, 15 * 60_000)).ok) return { ok: false, error: "Too many attempts. Please wait a few minutes." };
   const parsed = z
     .object({ current: z.string().min(1, "Enter your current password.").max(128), password: passwordSchema, confirm: z.string() })
     .refine((d) => d.password === d.confirm, { path: ["confirm"], message: "The passwords don't match." })

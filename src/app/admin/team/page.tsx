@@ -5,7 +5,7 @@ import { StatusText } from "@/components/admin/list";
 import { requireAdmin } from "@/server/auth/session";
 import { getDb } from "@/server/db";
 import { ADMIN_ROLE_LABELS } from "@/lib/permissions";
-import { createAdminAction, updateAdminAction } from "../actions";
+import { createAdminAction, resetTwoStepAction, updateAdminAction } from "../actions";
 
 export const metadata = { title: "Admin team" };
 
@@ -14,7 +14,7 @@ const ROLE_OPTIONS = (Object.keys(ADMIN_ROLE_LABELS) as (keyof typeof ADMIN_ROLE
 export default async function TeamPage() {
   const me = await requireAdmin("team.manage");
   const db = await getDb();
-  const admins = await db.user.findMany({ where: { role: "ADMIN" }, orderBy: { createdAt: "asc" } });
+  const admins = await db.user.findMany({ where: { role: "ADMIN" }, orderBy: { createdAt: "asc" }, include: { credential: { select: { totpEnabledAt: true } } } });
 
   return (
     <>
@@ -41,6 +41,7 @@ export default async function TeamPage() {
               </span>
               {a.status !== "ACTIVE" && <StatusText tone="bad">No access</StatusText>}
               {a.id === me.id && <StatusText>You</StatusText>}
+              {a.credential?.totpEnabledAt ? <StatusText tone="good">Two-step on</StatusText> : <StatusText tone="warn">Two-step not set up</StatusText>}
             </div>
             {a.id !== me.id && (
               <ActionForm action={updateAdminAction} submitLabel="Save" submitVariant="outline" idPrefix={`${a.id}-`}>
@@ -49,6 +50,18 @@ export default async function TeamPage() {
                   <SelectField name="adminRole" label="Role" defaultValue={a.adminRole ?? "ANALYST"} options={ROLE_OPTIONS} className="w-56" />
                   <CheckboxField name="active" label="Can sign in" defaultChecked={a.status === "ACTIVE"} />
                 </div>
+              </ActionForm>
+            )}
+            {a.id !== me.id && a.credential?.totpEnabledAt && (
+              <ActionForm
+                action={resetTwoStepAction}
+                submitLabel="Reset two-step sign-in"
+                submitVariant="ghost"
+                idPrefix={`r-${a.id}-`}
+                className="mt-3"
+                confirm="Reset this person's two-step sign-in? They'll be signed out and must set it up again."
+              >
+                <input type="hidden" name="userId" value={a.id} />
               </ActionForm>
             )}
           </Panel>

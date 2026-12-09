@@ -1,6 +1,5 @@
 import "server-only";
 import Stripe from "stripe";
-import { headers } from "next/headers";
 import { getDb } from "@/server/db";
 
 /**
@@ -29,13 +28,8 @@ export function getStripe() {
   return client;
 }
 
-export async function siteOrigin() {
-  if (process.env.NEXT_PUBLIC_SITE_URL && !process.env.NEXT_PUBLIC_SITE_URL.includes("localhost")) return process.env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
-  const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
-  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
-  return `${proto}://${host}`;
-}
+export { siteOrigin } from "@/server/site";
+import { siteOrigin } from "@/server/site";
 
 /** The practice's Stripe customer, created the first time it's needed. */
 async function ensureCustomer(stripe: Stripe, dentistId: string) {

@@ -9,6 +9,10 @@ import { getRequestMeta } from "@/server/request-meta";
 import { syncPlanToStripe } from "@/server/billing/stripe";
 import { refreshReferralStatus } from "@/server/portal/referrals";
 import { getActiveMatchingConfig } from "@/server/matching";
+import { afterOfferClosed, erasePatient, offerBackup } from "@/server/referral-flow";
+import { deliverSoon, practiceMessages, queueMessages } from "@/server/notify";
+import { siteOrigin } from "@/server/site";
+import type { TemplateName } from "@/lib/notification-templates";
 import { passwordSchema } from "@/lib/dentist-forms";
 import { formObject, invalid, type FormState } from "@/lib/form-state";
 import type { Permission } from "@/lib/permissions";
@@ -78,6 +82,7 @@ export async function approvePracticeAction(_prev: FormState, data: FormData): P
       },
     }),
   ]);
+  await notifyPractice(practice.id, "practice_verification_approved", "/dashboard");
   await audit(admin, "practice.verified", "dentist", practice.id, { providersVerified: updates.length, source: LICENSE_SOURCE });
   revalidatePath("/admin", "layout");
   return { ok: true, redirectTo: "/admin/verifications?approved=1" };
@@ -93,6 +98,7 @@ export async function rejectPracticeAction(_prev: FormState, data: FormData): Pr
   const db = await getDb();
   const res = await db.dentist.updateMany({ where: { id: dentistId.data, verificationStatus: "PENDING" }, data: { verificationStatus: "REJECTED", reviewMessage: message } });
   if (!res.count) return { ok: false, error: "Only practices waiting for review can be sent back." };
+  await notifyPractice(dentistId.data, "practice_verification_rejected", "/dashboard/verification");
   await audit(admin, "practice.verification_rejected", "dentist", dentistId.data);
   revalidatePath("/admin", "layout");
   return { ok: true, redirectTo: "/admin/verifications?returned=1" };
@@ -159,6 +165,8 @@ export async function setPracticeStatusAction(_prev: FormState, data: FormData):
         data: { referralId: m.referralId, matchId: m.id, actorUserId: admin.id, type: "withdrawn", data: { reason: `practice ${status.data.toLowerCase()}` } },
       });
       await refreshReferralStatus(db, m.referralId);
+      // The patient chooses whether another practice gets their details.
+      await afterOfferClosed(db, m.referralId);
     }
   }
   await audit(admin, "practice.status_changed", "dentist", dentistId.data, { status: status.data, reason });
@@ -253,39 +261,19 @@ export async function offerBackupAction(_prev: FormState, data: FormData): Promi
   const now = new Date();
   const text = `The patient agreed by phone on ${now.toISOString().slice(0, 10)} that Smile 702 may share their name, contact details and request details with ${m.dentist.practiceName} so the practice can contact them about scheduling. Recorded by ${admin.email}.`;
   const meta = await getRequestMeta();
-  await db.$transaction(async (tx) => {
-    await tx.referralMatch.update({
-      where: { id: m.id },
-      data: { status: "OFFERED", offeredAt: now, expiresAt: new Date(now.getTime() + config.offerExpiryHours * 3_600_000) },
-    });
-    await tx.consentRecord.create({
-      data: {
-        patientId: m.referral.patientId!,
-        referralId: m.referral.id,
-        dentistId: m.dentistId,
-        type: "SHARE_WITH_PRACTICE",
-        granted: true,
-        version: "verbal-admin-1",
-        textSnapshot: text,
-        ipHash: meta.ipHash,
-      },
-    });
-    await tx.referralEvent.create({ data: { referralId: m.referral.id, matchId: m.id, actorUserId: admin.id, type: "offered", data: { via: "admin_after_verbal_consent" } } });
-    await tx.referral.update({ where: { id: m.referral.id }, data: { closedAt: null } });
-    await refreshReferralStatus(tx, m.referral.id);
-  });
+  const res = await db.$transaction((tx) =>
+    offerBackup(tx, {
+      matchId: m.id,
+      expiresHours: config.offerExpiryHours,
+      consent: { text, version: "verbal-admin-1", ipHash: meta.ipHash },
+      via: "admin_after_verbal_consent",
+      actorUserId: admin.id,
+    }),
+  );
+  if (!res.ok) return { ok: false, error: res.error };
   await audit(admin, "referral.offered_backup", "referral", m.referral.id, { matchId: m.id });
   revalidatePath("/admin", "layout");
-  return { ok: true, message: `Sent to ${m.dentist.practiceName}.` };
-}
-
-/** Removes a patient's identity (name, email, phone). The anonymous request stays for statistics. */
-async function anonymizePatient(patientId: string) {
-  const db = await getDb();
-  await db.patient.update({
-    where: { id: patientId },
-    data: { firstName: "Deleted", lastName: "patient", email: null, phone: null, preferredContact: null, zip: null, deletedAt: new Date() },
-  });
+  return { ok: true, message: `Sent to ${res.practiceName}.` };
 }
 
 export async function deletePatientDataAction(_prev: FormState, data: FormData): Promise<FormState> {
@@ -296,7 +284,7 @@ export async function deletePatientDataAction(_prev: FormState, data: FormData):
   const db = await getDb();
   const r = await db.referral.findUnique({ where: { id: referralId.data }, select: { patientId: true } });
   if (!r?.patientId) return { ok: false, error: "There's no patient identity on this request." };
-  await anonymizePatient(r.patientId);
+  await db.$transaction((tx) => erasePatient(tx, r.patientId!, { userId: admin.id, via: "admin" }));
   await audit(admin, "patient.deleted_on_request", "referral", referralId.data);
   revalidatePath("/admin", "layout");
   return { ok: true, message: "The patient's name and contact details were deleted." };
@@ -307,7 +295,7 @@ export async function purgeExpiredPatientsAction(): Promise<FormState> {
   if (!admin) return DENIED;
   const db = await getDb();
   const due = await db.patient.findMany({ where: { deletedAt: null, dataRetentionUntil: { lt: new Date() } }, select: { id: true }, take: 500 });
-  for (const p of due) await anonymizePatient(p.id);
+  for (const p of due) await db.$transaction((tx) => erasePatient(tx, p.id, { userId: admin.id, via: "retention", notifyPractices: false }));
   await audit(admin, "patient.retention_purge", "patient", null, { count: due.length });
   revalidatePath("/admin", "layout");
   return { ok: true, message: due.length ? `Deleted identity details for ${due.length} patient${due.length === 1 ? "" : "s"}.` : "Nothing is past its retention date." };
@@ -529,4 +517,69 @@ export async function updateAdminAction(_prev: FormState, data: FormData): Promi
   await audit(admin, "team.admin_updated", "user", target.id, { adminRole: role.data, active });
   revalidatePath("/admin/team");
   return { ok: true, message: "Saved." };
+}
+
+async function notifyPractice(dentistId: string, template: TemplateName, path: string) {
+  const db = await getDb();
+  const link = `${await siteOrigin()}${path}`;
+  deliverSoon(await queueMessages(db, await practiceMessages(db, dentistId, template, { link })));
+}
+
+// ───────────── Privacy requests and contact messages ─────────────
+
+const privacyUpdateSchema = z.object({
+  requestId: z.string().min(1),
+  status: z.enum(["RECEIVED", "VERIFYING", "COMPLETED", "DENIED"]),
+  response: z.string().trim().max(2000).optional(),
+});
+
+export async function updatePrivacyRequestAction(_prev: FormState, data: FormData): Promise<FormState> {
+  const admin = await guard("support.manage");
+  if (!admin) return DENIED;
+  const parsed = privacyUpdateSchema.safeParse(formObject(data));
+  if (!parsed.success) return invalid(parsed.error);
+  const v = parsed.data;
+  if ((v.status === "COMPLETED" || v.status === "DENIED") && !v.response) {
+    return { ok: false, error: "Write what you did.", fieldErrors: { response: "Required when closing a request. If denied, include the reason and that they can appeal." } };
+  }
+  const db = await getDb();
+  await db.privacyRequest.update({
+    where: { id: v.requestId },
+    data: {
+      status: v.status,
+      response: v.response || null,
+      handledById: admin.id,
+      completedAt: v.status === "COMPLETED" || v.status === "DENIED" ? new Date() : null,
+    },
+  });
+  await audit(admin, "privacy.request_updated", "privacy_request", v.requestId, { status: v.status });
+  revalidatePath("/admin", "layout");
+  return { ok: true, message: "Saved." };
+}
+
+export async function markContactHandledAction(_prev: FormState, data: FormData): Promise<FormState> {
+  const admin = await guard("support.manage");
+  if (!admin) return DENIED;
+  const messageId = id.safeParse(data.get("messageId"));
+  if (!messageId.success) return { ok: false, error: "Message not found." };
+  const db = await getDb();
+  await db.contactMessage.update({ where: { id: messageId.data }, data: { handledAt: new Date(), handledById: admin.id } });
+  revalidatePath("/admin", "layout");
+  return { ok: true, message: "Marked as handled." };
+}
+
+/** For a lost phone: clears another admin's two-step sign-in and signs them out everywhere. */
+export async function resetTwoStepAction(_prev: FormState, data: FormData): Promise<FormState> {
+  const admin = await guard("team.manage");
+  if (!admin) return DENIED;
+  const userId = id.safeParse(data.get("userId"));
+  if (!userId.success || userId.data === admin.id) return { ok: false, error: "You can't reset your own two-step sign-in here." };
+  const db = await getDb();
+  await db.$transaction([
+    db.userCredential.update({ where: { userId: userId.data }, data: { totpSecretEnc: null, totpPendingEnc: null, totpEnabledAt: null, totpLastStep: null } }),
+    db.session.updateMany({ where: { userId: userId.data, revokedAt: null }, data: { revokedAt: new Date() } }),
+  ]);
+  await audit(admin, "auth.two_step_reset_by_owner", "user", userId.data);
+  revalidatePath("/admin/team");
+  return { ok: true, message: "Reset. They'll set it up again at their next sign-in." };
 }

@@ -19,7 +19,9 @@ Sample sign-ins on your computer (created by `npm run db:seed`, local database o
 - Admin (Owner): `admin@example.com` / `Smile702-admin-dev!` (full admin dashboard at /admin)
 - Admin (Analyst, read-only, no patient identity): `analyst@example.com` / `Smile702-admin-dev!`
 
-Stripe billing is optional locally; see `docs/STRIPE.md`.
+Staff accounts must set up two-step sign-in (an authenticator app) the first time they sign in to a production build. To skip it on your own computer only, add `ADMIN_REQUIRE_TWO_STEP=false` to `.env`. Re-running `npm run db:seed` resets the sample accounts.
+
+Stripe billing is optional locally; see `docs/STRIPE.md`. Emails and texts are not sent until you connect a provider; until then you can read them in Admin → Sent messages (see `docs/NOTIFICATIONS.md`). Security controls and the incident plan are in `docs/SECURITY.md`.
 
 Other commands: `npm run build` (production build), `npm run lint` (code checks), `npm test` (automated tests). See `docs/DATABASE.md` for database commands.
 
@@ -32,8 +34,8 @@ Other commands: `npm run build` (production build), `npm run lint` (code checks)
 | 3 | Patient intake wizard, referrals, matching engine, search results | Done |
 | 4 | Dentist registration, dashboard, verification, referral management | Done |
 | 5 | Admin dashboard, roles, analytics, subscriptions | Done |
-| 6 | Integrations, notifications, security controls, consent workflows | Next |
-| 7 | Full testing and deployment documentation | |
+| 6 | Integrations, notifications, security controls, consent workflows | Done |
+| 7 | Full testing and deployment documentation | Next |
 
 Pages from later phases show an "In development" screen so no link is broken.
 

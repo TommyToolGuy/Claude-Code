@@ -188,6 +188,23 @@ enum ConsentType {
   CONTACT_BY_EMAIL
   CONTACT_BY_SMS
   CONTACT_BY_PHONE
+  STATUS_UPDATES_BY_SMS // texts from Smile 702 about the patient's own request
+}
+
+enum PrivacyRequestType {
+  ACCESS // confirm what we hold and send a copy
+  LIST_RECIPIENTS // which practices received the data
+  STOP_SHARING // withdraw consent
+  DELETE
+  CORRECT
+  APPEAL
+}
+
+enum PrivacyRequestStatus {
+  RECEIVED
+  VERIFYING
+  COMPLETED
+  DENIED
 }
 
 // ───────────────────────────── Users & roles ─────────────────────────────
@@ -214,6 +231,7 @@ model User {
   notifications        Notification[]
   auditLogs            AuditLog[]
   matchingConfigs      MatchingConfig[]
+  passwordResets       PasswordResetToken[]
 
   @@index([role, status])
   @@map("users")
@@ -254,6 +272,7 @@ model Dentist {
   website                 String?
   email                   String?
   phone                   String?
+  alertPhone              String?            @map("alert_phone") // optional mobile for new-request text alerts (no patient details)
   logoUrl                 String?            @map("logo_url")
   status                  PracticeStatus     @default(DRAFT)
   verificationStatus      VerificationStatus @default(UNVERIFIED) @map("verification_status")
@@ -486,13 +505,14 @@ model Referral {
   createdAt         DateTime          @default(now()) @map("created_at")
   updatedAt         DateTime          @updatedAt @map("updated_at")
 
-  patient        Patient?        @relation(fields: [patientId], references: [id], onDelete: SetNull)
-  service        Service         @relation(fields: [serviceId], references: [id], onDelete: Restrict)
-  insurancePlan  InsurancePlan?  @relation(fields: [insurancePlanId], references: [id], onDelete: SetNull)
+  patient        Patient?             @relation(fields: [patientId], references: [id], onDelete: SetNull)
+  service        Service              @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  insurancePlan  InsurancePlan?       @relation(fields: [insurancePlanId], references: [id], onDelete: SetNull)
   matches        ReferralMatch[]
   events         ReferralEvent[]
   consentRecords ConsentRecord[]
   reviews        Review[]
+  accessTokens   PatientAccessToken[]
 
   @@index([status, createdAt])
   @@index([patientId])
@@ -515,6 +535,7 @@ model ReferralMatch {
   offeredAt        DateTime?     @map("offered_at")
   respondedAt      DateTime?     @map("responded_at")
   expiresAt        DateTime?     @map("expires_at")
+  reminderSentAt   DateTime?     @map("reminder_sent_at")
   declineReason    String?       @map("decline_reason")
   outcome          MatchOutcome? // set by the practice after accepting
   outcomeUpdatedAt DateTime?     @map("outcome_updated_at")
@@ -637,22 +658,36 @@ model Review {
 }
 
 /// Outgoing messages. Payloads must not contain health details.
+/// Outbox for email and text messages. Messages never contain health details:
+/// they point to a signed-in page or a private link. After sending, the
+/// recipient is masked and the message payload is cleared.
 model Notification {
-  id        String              @id @default(cuid())
-  userId    String?             @map("user_id")
-  channel   NotificationChannel
-  template  String
-  recipient String? // email or phone, if not a user
-  status    NotificationStatus  @default(QUEUED)
-  sentAt    DateTime?           @map("sent_at")
-  readAt    DateTime?           @map("read_at")
-  error     String?
-  createdAt DateTime            @default(now()) @map("created_at")
-  updatedAt DateTime            @updatedAt @map("updated_at")
+  id                String              @id @default(cuid())
+  userId            String?             @map("user_id")
+  channel           NotificationChannel
+  template          String
+  recipient         String? // email or phone until sent; then cleared
+  recipientMasked   String?             @map("recipient_masked") // e.g. "j•••@example.com"
+  payload           Json? // template values until sent; then cleared
+  referralId        String?             @map("referral_id")
+  dentistId         String?             @map("dentist_id")
+  provider          String? // "log", "ses", "twilio"
+  providerMessageId String?             @map("provider_message_id")
+  attempts          Int                 @default(0)
+  nextAttemptAt     DateTime?           @map("next_attempt_at")
+  previewText       String?             @map("preview_text") // only with the "log" provider (nothing is really sent)
+  status            NotificationStatus  @default(QUEUED)
+  sentAt            DateTime?           @map("sent_at")
+  readAt            DateTime?           @map("read_at")
+  error             String?
+  createdAt         DateTime            @default(now()) @map("created_at")
+  updatedAt         DateTime            @updatedAt @map("updated_at")
 
   user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([userId, status])
+  @@index([status, nextAttemptAt])
+  @@index([referralId])
   @@map("notifications")
 }
 
@@ -715,6 +750,11 @@ model UserCredential {
   passwordUpdatedAt DateTime  @default(now()) @map("password_updated_at")
   failedLoginCount  Int       @default(0) @map("failed_login_count")
   lockedUntil       DateTime? @map("locked_until")
+  // Two-step sign-in (authenticator app). Secrets are AES-GCM encrypted with APP_ENCRYPTION_KEY.
+  totpSecretEnc     String?   @map("totp_secret_enc")
+  totpPendingEnc    String?   @map("totp_pending_enc") // during setup, before the first code is confirmed
+  totpEnabledAt     DateTime? @map("totp_enabled_at")
+  totpLastStep      Int?      @map("totp_last_step") // stops a code being reused
   createdAt         DateTime  @default(now()) @map("created_at")
   updatedAt         DateTime  @updatedAt @map("updated_at")
 
@@ -724,16 +764,18 @@ model UserCredential {
 }
 
 model Session {
-  id         String    @id @default(cuid())
-  userId     String    @map("user_id")
-  tokenHash  String    @unique @map("token_hash") // SHA-256 of the cookie value; the raw token is never stored
-  expiresAt  DateTime  @map("expires_at")
-  lastSeenAt DateTime  @default(now()) @map("last_seen_at")
-  revokedAt  DateTime? @map("revoked_at")
-  ipHash     String?   @map("ip_hash")
-  userAgent  String?   @map("user_agent")
-  createdAt  DateTime  @default(now()) @map("created_at")
-  updatedAt  DateTime  @updatedAt @map("updated_at")
+  id            String    @id @default(cuid())
+  userId        String    @map("user_id")
+  tokenHash     String    @unique @map("token_hash") // SHA-256 of the cookie value; the raw token is never stored
+  expiresAt     DateTime  @map("expires_at")
+  lastSeenAt    DateTime  @default(now()) @map("last_seen_at")
+  revokedAt     DateTime? @map("revoked_at")
+  mfaVerifiedAt DateTime? @map("mfa_verified_at") // set after the two-step code, when the account uses it
+  mfaFailures   Int       @default(0) @map("mfa_failures")
+  ipHash        String?   @map("ip_hash")
+  userAgent     String?   @map("user_agent")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -817,4 +859,84 @@ model AnalyticsEvent {
   @@index([type, createdAt])
   @@index([createdAt])
   @@map("analytics_events")
+}
+
+/// Private links that let a patient see and manage their own request without an account.
+/// Only a hash of the token is stored.
+model PatientAccessToken {
+  id         String    @id @default(cuid())
+  referralId String    @map("referral_id")
+  tokenHash  String    @unique @map("token_hash")
+  expiresAt  DateTime  @map("expires_at")
+  lastUsedAt DateTime? @map("last_used_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  referral Referral @relation(fields: [referralId], references: [id], onDelete: Cascade)
+
+  @@index([referralId])
+  @@index([expiresAt])
+  @@map("patient_access_tokens")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String    @map("user_id")
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_reset_tokens")
+}
+
+/// Privacy requests under Nevada's consumer health data law (NRS 603A.500-.520)
+/// and our privacy policy. Must be answered within 45 days.
+model PrivacyRequest {
+  id          String               @id @default(cuid())
+  type        PrivacyRequestType
+  status      PrivacyRequestStatus @default(RECEIVED)
+  name        String
+  email       String?
+  phone       String?
+  reference   String? // request reference the person gave, e.g. S7-4K9QX
+  details     String?
+  dueAt       DateTime             @map("due_at")
+  completedAt DateTime?            @map("completed_at")
+  response    String? // what we did (shared with the person)
+  handledById String?              @map("handled_by_id")
+  ipHash      String?              @map("ip_hash")
+  createdAt   DateTime             @default(now()) @map("created_at")
+  updatedAt   DateTime             @updatedAt @map("updated_at")
+
+  @@index([status, dueAt])
+  @@map("privacy_requests")
+}
+
+model ContactMessage {
+  id          String    @id @default(cuid())
+  name        String
+  email       String
+  phone       String?
+  topic       String
+  message     String
+  handledAt   DateTime? @map("handled_at")
+  handledById String?   @map("handled_by_id")
+  ipHash      String?   @map("ip_hash")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@index([handledAt, createdAt])
+  @@map("contact_messages")
+}
+
+/// Shared rate-limit counters, so limits hold across every server or Worker instance.
+model RateLimit {
+  key         String   @id
+  windowStart DateTime @map("window_start")
+  count       Int
+
+  @@index([windowStart])
+  @@map("rate_limits")
 }

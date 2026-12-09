@@ -18,6 +18,9 @@ import {
   ShieldCheck,
   Stethoscope,
   UserRound,
+  Mail,
+  MessageSquareLock,
+  KeyRound,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -37,6 +40,9 @@ const ICONS: Record<string, LucideIcon> = {
   analytics: BarChart3,
   compliance: FileLock2,
   team: Users,
+  requests: MessageSquareLock,
+  messages: Mail,
+  security: KeyRound,
 };
 
 export type PortalNavItem = { href: string; label: string; icon: keyof typeof ICONS; badge?: number };

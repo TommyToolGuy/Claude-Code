@@ -4,9 +4,10 @@ import { getDb } from "@/server/db";
 import { findMatches } from "@/server/matching";
 import { resolveZip } from "@/server/practices";
 import { rateLimit } from "@/server/rate-limit";
+import { notifyPatientReceived, notifyPracticesOffered } from "@/server/referral-flow";
 import { recordEvent } from "@/server/analytics";
 import { getRequestMeta } from "@/server/request-meta";
-import { CONSENT_VERSION, TERMS_CONSENT_TEXT, contactConsentText, shareConsentText } from "@/content/consent";
+import { CONSENT_VERSION, SMS_UPDATES_CONSENT_TEXT, TERMS_CONSENT_TEXT, contactConsentText, shareConsentText } from "@/content/consent";
 import { fieldErrors, matchRequestSchema, submitSchema, type MatchRequestInput, type SubmitInput } from "@/lib/intake";
 
 const MAX_RESULTS = 3;
@@ -54,7 +55,7 @@ async function runMatching(input: MatchRequestInput) {
 /** Step 5: find matching practices. Uses no personal information. */
 export async function previewMatches(raw: MatchRequestInput): Promise<PreviewResult> {
   const meta = await getRequestMeta();
-  if (!rateLimit(`preview:${meta.ipHash}`, 30, 60_000).ok) return { ok: false, error: "Too many searches. Please wait a minute and try again." };
+  if (!(await rateLimit(`preview:${meta.ipHash}`, 30, 60_000)).ok) return { ok: false, error: "Too many searches. Please wait a minute and try again." };
 
   const parsed = matchRequestSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: "Please check your answers.", fields: fieldErrors(parsed.error) };
@@ -103,7 +104,7 @@ function newReference() {
  */
 export async function submitReferral(raw: SubmitInput): Promise<SubmitResult> {
   const meta = await getRequestMeta();
-  if (!rateLimit(`submit:${meta.ipHash}`, 5, 10 * 60_000).ok)
+  if (!(await rateLimit(`submit:${meta.ipHash}`, 5, 10 * 60_000)).ok)
     return { ok: false, error: "We've received several requests from this device. Please wait a few minutes or call us." };
 
   const parsed = submitSchema.safeParse(raw);
@@ -230,6 +231,7 @@ export async function submitReferral(raw: SubmitInput): Promise<SubmitResult> {
             type: c.preferredContact === "sms" ? "CONTACT_BY_SMS" : c.preferredContact === "email" ? "CONTACT_BY_EMAIL" : "CONTACT_BY_PHONE",
             textSnapshot: contactConsentText(c.preferredContact),
           },
+          ...(c.updatesBySms && c.phone ? [{ ...consentBase, type: "STATUS_UPDATES_BY_SMS" as const, textSnapshot: SMS_UPDATES_CONSENT_TEXT }] : []),
         ],
       });
 
@@ -245,9 +247,16 @@ export async function submitReferral(raw: SubmitInput): Promise<SubmitResult> {
       await tx.auditLog.create({
         data: { action: "referral.created", entityType: "referral", entityId: referral.id, ipHash: meta.ipHash, metadata: { mode: input.mode, offered: offered.length } },
       });
+
+      // Emails/texts go out after the response; they contain no health details.
+      await notifyPracticesOffered(
+        tx,
+        createdMatches.filter((m) => m.status === "OFFERED").map((m) => ({ id: m.id, dentistId: m.dentistId })),
+        r.config.offerExpiryHours,
+      );
+      await notifyPatientReceived(tx, referral.id, reference);
     });
 
-    // Phase 6: notify the practice by email (no health details in the message).
     return { ok: true, reference };
   } catch (e) {
     console.error("submitReferral failed", e);

@@ -35,7 +35,7 @@ export const matchRequestSchema = z.object({
 
 export type MatchRequestInput = z.infer<typeof matchRequestSchema>;
 
-const phoneSchema = z
+export const phoneSchema = z
   .string()
   .trim()
   .transform((v) => v.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, ""))
@@ -51,6 +51,7 @@ export const contactSchema = z
     consentShare: z.literal(true, { message: "Please agree so we can share your request with the practice." }),
     consentTerms: z.literal(true, { message: "Please agree to the Terms of Service and Privacy Policy." }),
     consentSms: z.boolean().optional(),
+    updatesBySms: z.boolean().optional(),
   })
   .superRefine((v, ctx) => {
     for (const [path, message] of Object.entries(contactMethodIssues(v))) ctx.addIssue({ code: "custom", path: [path], message });

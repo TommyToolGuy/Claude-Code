@@ -1,5 +1,7 @@
 "use server";
 
+import { deliverSoon, queueMessages } from "@/server/notify";
+import { siteOrigin } from "@/server/site";
 import { redirect } from "next/navigation";
 import { getDb } from "@/server/db";
 import { getActiveMatchingConfig } from "@/server/matching";
@@ -25,7 +27,7 @@ export async function registerPractice(
   data: FormData,
 ): Promise<FormState> {
   const meta = await getRequestMeta();
-  if (!rateLimit(`register:${meta.ipHash}`, 5, 60 * 60_000).ok) {
+  if (!(await rateLimit(`register:${meta.ipHash}`, 5, 60 * 60_000)).ok) {
     return {
       ok: false,
       error:
@@ -80,6 +82,8 @@ export async function registerPractice(
   const [firstName, ...rest] = d.dentistName.split(/\s+/);
 
   let user;
+  const notifyIds: string[] = [];
+  const origin = await siteOrigin();
   try {
     user = await db.$transaction(async (tx) => {
       const user = await tx.user.create({
@@ -163,6 +167,11 @@ export async function registerPractice(
           metadata: { leadDentist: `${firstName} ${rest.join(" ")}`.trim() },
         },
       });
+      notifyIds.push(
+        ...(await queueMessages(tx, [
+          { channel: "EMAIL", template: "practice_registration_received", to: user.email, vars: { link: `${origin}/dashboard` }, userId: user.id, dentistId: dentist.id },
+        ])),
+      );
       return user;
     });
   } catch (e) {
@@ -184,6 +193,6 @@ export async function registerPractice(
   }
 
   await createSession(user.id);
-  // Phase 6: email the practice a confirmation and notify the admin team.
+  deliverSoon(notifyIds);
   redirect("/dashboard?welcome=1");
 }

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { LogOut } from "lucide-react";
 import { Container } from "@/components/ui/section";
 import { PortalNav, type PortalNavItem } from "@/components/portal/portal-nav";
@@ -11,8 +12,14 @@ export const metadata: Metadata = { title: { template: "%s | Admin", default: "A
 
 export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   const admin = await requireUser(["ADMIN"]);
+  if (admin.needsTwoStepSetup) redirect("/account/security?required=1");
   const db = await getDb();
-  const pending = await db.dentist.count({ where: { verificationStatus: "PENDING" } });
+  const [pending, openRequests] = await Promise.all([
+    db.dentist.count({ where: { verificationStatus: "PENDING" } }),
+    can(admin.adminRole, "support.manage")
+      ? Promise.all([db.privacyRequest.count({ where: { status: { in: ["RECEIVED", "VERIFYING"] } } }), db.contactMessage.count({ where: { handledAt: null } })]).then(([a, b]) => a + b)
+      : 0,
+  ]);
 
   const all: (PortalNavItem & { perm: Permission })[] = [
     { href: "/admin", label: "Overview", icon: "overview", perm: "analytics.view" },
@@ -22,8 +29,11 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
     { href: "/admin/matching", label: "Matching rules", icon: "matching", perm: "matching.manage" },
     { href: "/admin/subscriptions", label: "Plans & subscriptions", icon: "billing", perm: "billing.view" },
     { href: "/admin/analytics", label: "Analytics", icon: "analytics", perm: "analytics.view" },
+    { href: "/admin/requests", label: "Privacy & messages", icon: "requests", badge: openRequests, perm: "support.manage" },
     { href: "/admin/compliance", label: "Compliance", icon: "compliance", perm: "compliance.view" },
+    { href: "/admin/notifications", label: "Sent messages", icon: "messages", perm: "compliance.view" },
     { href: "/admin/team", label: "Admin team", icon: "team", perm: "team.manage" },
+    { href: "/account/security", label: "My sign-in security", icon: "security", perm: "analytics.view" },
   ];
   const items = all.filter((i) => can(admin.adminRole, i.perm));
 

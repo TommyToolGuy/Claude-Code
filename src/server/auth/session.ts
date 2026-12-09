@@ -29,15 +29,27 @@ export type SessionUser = {
   firstName: string | null;
   lastName: string | null;
   sessionId: string;
+  twoStepEnabled: boolean;
+  /** An admin who must turn on two-step sign-in before using the admin area. */
+  needsTwoStepSetup: boolean;
 };
 
-export async function createSession(userId: string) {
+/**
+ * Admins must use two-step sign-in. On by default in production; set
+ * ADMIN_REQUIRE_TWO_STEP=false only for local development.
+ */
+export function adminTwoStepRequired() {
+  const v = process.env.ADMIN_REQUIRE_TWO_STEP;
+  return v ? v !== "false" : process.env.NODE_ENV === "production";
+}
+
+export async function createSession(userId: string, opts: { twoStepPending?: boolean } = {}) {
   const db = await getDb();
   const token = randomToken();
   const meta = await getRequestMeta();
   const expiresAt = new Date(Date.now() + ABSOLUTE_MS);
   await db.session.create({
-    data: { userId, tokenHash: await sha256(token), expiresAt, ipHash: meta.ipHash, userAgent: meta.userAgent },
+    data: { userId, tokenHash: await sha256(token), expiresAt, ipHash: meta.ipHash, userAgent: meta.userAgent, mfaVerifiedAt: opts.twoStepPending ? null : new Date() },
   });
   await db.user.update({ where: { id: userId }, data: { lastLoginAt: new Date() } });
   (await cookies()).set(COOKIE, token, {
@@ -49,22 +61,39 @@ export async function createSession(userId: string) {
   });
 }
 
-/** The signed-in user for this request, or null. Cached per request. */
-export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
+const loadSession = cache(async () => {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token || token.length > 100) return null;
   const db = await getDb();
-  const session = await db.session.findUnique({
+  return db.session.findUnique({
     where: { tokenHash: await sha256(token) },
-    include: { user: { select: { id: true, email: true, role: true, adminRole: true, status: true, firstName: true, lastName: true } } },
+    include: {
+      user: { select: { id: true, email: true, role: true, adminRole: true, status: true, firstName: true, lastName: true, credential: { select: { totpEnabledAt: true } } } },
+    },
   });
+});
+
+/** A session that passed the password but still needs the two-step code (for /login/verify). */
+export async function getPendingTwoStep() {
+  const session = await loadSession();
+  if (!session || session.revokedAt || session.expiresAt.getTime() <= Date.now() || session.user.status !== "ACTIVE") return null;
+  if (!session.user.credential?.totpEnabledAt || session.mfaVerifiedAt) return null;
+  if (Date.now() - session.createdAt.getTime() > 10 * 60_000) return null; // 10 minutes to enter the code
+  return { sessionId: session.id, userId: session.user.id, email: session.user.email, role: session.user.role, failures: session.mfaFailures };
+}
+
+/** The signed-in user for this request, or null. Cached per request. */
+export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
+  const session = await loadSession();
+  const db = await getDb();
   const now = Date.now();
   if (
     !session ||
     session.revokedAt ||
     session.expiresAt.getTime() <= now ||
     now - session.lastSeenAt.getTime() > IDLE_MS ||
-    session.user.status !== "ACTIVE"
+    session.user.status !== "ACTIVE" ||
+    (session.user.credential?.totpEnabledAt && !session.mfaVerifiedAt)
   ) {
     return null;
   }
@@ -72,11 +101,23 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
     await db.session.update({ where: { id: session.id }, data: { lastSeenAt: new Date(now) } });
   }
   const { id, email, role, adminRole, firstName, lastName } = session.user;
-  return { id, email, role, adminRole: role === "ADMIN" ? (adminRole ?? "ANALYST") : null, firstName, lastName, sessionId: session.id };
+  const twoStepEnabled = Boolean(session.user.credential?.totpEnabledAt);
+  return {
+    id,
+    email,
+    role,
+    adminRole: role === "ADMIN" ? (adminRole ?? "ANALYST") : null,
+    firstName,
+    lastName,
+    sessionId: session.id,
+    twoStepEnabled,
+    needsTwoStepSetup: role === "ADMIN" && !twoStepEnabled && adminTwoStepRequired(),
+  };
 });
 
 /** Ends the current session (sign out). Call from a server action. */
 export async function endSession() {
+  // Also used to cancel a half-finished two-step sign-in.
   const jar = await cookies();
   const token = jar.get(COOKIE)?.value;
   if (token) {
@@ -106,6 +147,7 @@ export async function requireUser(roles?: UserRole[]) {
 /** For admin pages and actions: signed in as an admin with this permission, or sent away. */
 export async function requireAdmin(permission: Permission) {
   const user = await requireUser(["ADMIN"]);
+  if (user.needsTwoStepSetup) redirect("/account/security?required=1");
   if (!can(user.adminRole, permission)) redirect("/admin?denied=1");
   return user;
 }
@@ -113,5 +155,5 @@ export async function requireAdmin(permission: Permission) {
 /** Same check for server actions that return an error instead of redirecting. */
 export async function adminCan(permission: Permission) {
   const user = await getCurrentUser();
-  return user && user.role === "ADMIN" && can(user.adminRole, permission) ? user : null;
+  return user && user.role === "ADMIN" && !user.needsTwoStepSetup && can(user.adminRole, permission) ? user : null;
 }

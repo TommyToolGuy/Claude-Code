@@ -20,7 +20,7 @@ import {
 import { previewMatches, submitReferral, type PreviewMatch } from "@/app/find-a-dentist/actions";
 import { Button } from "@/components/ui/button";
 import { dentalServices } from "@/content/services";
-import { shareConsentText, TERMS_CONSENT_TEXT, contactConsentText } from "@/content/consent";
+import { shareConsentText, TERMS_CONSENT_TEXT, contactConsentText, SMS_UPDATES_CONSENT_TEXT } from "@/content/consent";
 import { siteConfig } from "@/config/site";
 import { CONTACT_METHODS, PAYMENT_OPTIONS, URGENCY_OPTIONS, contactSchema, contactMethodIssues, fieldErrors, type MatchRequestInput, type SubmitInput } from "@/lib/intake";
 import { checkZip } from "@/lib/zip";
@@ -64,6 +64,7 @@ export function IntakeWizard({
     preferredContact: "phone" as "phone" | "sms" | "email",
     consentShare: false,
     consentTerms: false,
+    updatesBySms: false,
     consentSms: false,
   });
 
@@ -384,6 +385,7 @@ export function IntakeWizard({
                   <li>We share your name, contact details and request only with the practice{selectedMatches.length > 1 ? "s" : ""} listed above.</li>
                   <li>We never sell your information or share it with advertisers.</li>
                   <li>This service is free, and you are not obligated to book.</li>
+                  <li>If you give an email, we&apos;ll send updates and a private link where you can check your request, cancel it or delete your information. Our messages never include details about your care.</li>
                   <li>
                     You can ask us to delete your information at any time. See our{" "}
                     <Link href="/legal/privacy" className="font-semibold text-brand underline" target="_blank">
@@ -399,6 +401,11 @@ export function IntakeWizard({
                   {contact.preferredContact === "sms" && (
                     <Checkbox id="consentSms" checked={contact.consentSms} onChange={(v) => setContact({ ...contact, consentSms: v })} error={errors.consentSms}>
                       {contactConsentText("sms")}
+                    </Checkbox>
+                  )}
+                  {contact.phone.replace(/\D/g, "").length >= 10 && (
+                    <Checkbox id="updatesBySms" checked={contact.updatesBySms} onChange={(v) => setContact({ ...contact, updatesBySms: v })}>
+                      {SMS_UPDATES_CONSENT_TEXT} <span className="text-ink-muted">(Optional)</span>
                     </Checkbox>
                   )}
                   <Checkbox id="consentTerms" checked={contact.consentTerms} onChange={(v) => setContact({ ...contact, consentTerms: v })} error={errors.consentTerms}>
