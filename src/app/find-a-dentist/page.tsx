@@ -1,74 +1,53 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import Link from "next/link";
-import { Building2, MapPin, Search } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { getPracticeProfile } from "@/server/practices";
-import { ComingSoon } from "@/components/marketing/coming-soon";
-import { dentalServices } from "@/content/services";
-import { checkZip } from "@/lib/zip";
+import { BadgeCheck, Lock, Wallet } from "lucide-react";
+import { IntakeWizard } from "@/components/intake/intake-wizard";
+import { Badge } from "@/components/ui/badge";
+import { Container } from "@/components/ui/section";
+import { getFilterOptions } from "@/server/practices";
 
-export const metadata: Metadata = { title: "Find a Dentist" };
+export const metadata: Metadata = {
+  title: "Find a Dentist",
+  description: "Answer a few quick questions and get matched with a verified, participating dentist in Las Vegas or Henderson. Free for patients.",
+};
 
 export default function FindADentistPage({ searchParams }: PageProps<"/find-a-dentist">) {
   return (
-    <ComingSoon
-      title="Find a Dentist"
-      phase={3}
-      description="The guided request form (ZIP, type of care, timing, insurance and contact details) is built in Phase 3. In the meantime you can browse participating practices near you."
-    >
-      <Suspense fallback={null}>
-        <SearchSummary searchParams={searchParams} />
-      </Suspense>
-    </ComingSoon>
+    <section className="bg-sky py-12 md:py-16">
+      <Container>
+        <div className="mx-auto max-w-3xl text-center">
+          <Badge>Free for patients</Badge>
+          <h1 className="mt-4 text-4xl font-extrabold md:text-5xl">Let&apos;s find your dentist</h1>
+          <p className="mt-3 text-lg text-ink-muted">A few quick questions, about a minute. No account needed.</p>
+          <ul className="mt-5 flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm font-semibold text-navy">
+            <li className="inline-flex items-center gap-1.5"><BadgeCheck className="size-4 text-teal" aria-hidden="true" /> Verified practices only</li>
+            <li className="inline-flex items-center gap-1.5"><Lock className="size-4 text-teal" aria-hidden="true" /> Nothing shared without your OK</li>
+            <li className="inline-flex items-center gap-1.5"><Wallet className="size-4 text-teal" aria-hidden="true" /> Never a cost to you</li>
+          </ul>
+        </div>
+        <div className="mt-10">
+          <Suspense fallback={<div className="mx-auto h-[32rem] max-w-3xl animate-pulse rounded-card bg-white/70 ring-1 ring-line" role="status" aria-label="Loading form" />}>
+            <Wizard searchParams={searchParams} />
+          </Suspense>
+        </div>
+      </Container>
+    </section>
   );
 }
 
-async function SearchSummary({ searchParams }: { searchParams: PageProps<"/find-a-dentist">["searchParams"] }) {
+async function Wizard({ searchParams }: { searchParams: PageProps<"/find-a-dentist">["searchParams"] }) {
   const params = await searchParams;
-  const zipParam = typeof params.zip === "string" ? params.zip : "";
-  const serviceParam = typeof params.service === "string" ? params.service : "";
-  const practiceParam = typeof params.practice === "string" && /^[a-z0-9-]{1,80}$/.test(params.practice) ? params.practice : "";
-  const zip = zipParam ? checkZip(zipParam) : null;
-  const service = dentalServices.find((s) => s.slug === serviceParam);
-  const practice = practiceParam ? await getPracticeProfile(practiceParam) : null;
-  const browse = new URLSearchParams({ ...(zip?.ok ? { zip: zip.zip } : {}), ...(service ? { service: service.slug } : {}) });
-  const browseButton = (
-    <Button asChild size="lg" className="mt-8">
-      <Link href={`/dentists${browse.size ? `?${browse}` : ""}`}>
-        <Search aria-hidden="true" /> Browse dentists{zip?.ok ? ` near ${zip.zip}` : ""}
-      </Link>
-    </Button>
-  );
-  if (!zip && !service && !practice) return browseButton;
-
+  const str = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
+  const { insurancePlans } = await getFilterOptions();
+  const practice = str(params.practice);
   return (
-    <>
-    <div className="mx-auto mt-8 max-w-md rounded-card bg-white p-6 text-left shadow-card">
-      <p className="text-xs font-bold uppercase tracking-[0.14em] text-ink-muted">Your search so far</p>
-      {zip?.ok && (
-        <p className="mt-3 flex items-center gap-2 font-bold text-navy">
-          <MapPin className="size-5 text-brand" aria-hidden="true" /> ZIP {zip.zip}
-        </p>
-      )}
-      {zip?.ok && !zip.inServiceArea && (
-        <p className="mt-2 text-sm text-warning">
-          This ZIP is outside our launch area (Las Vegas &amp; Henderson). We&apos;re expanding soon.
-        </p>
-      )}
-      {zip && !zip.ok && <p className="mt-2 text-sm text-danger">{zip.error}</p>}
-      {practice && (
-        <p className="mt-3 flex items-center gap-2 font-bold text-navy">
-          <Building2 className="size-5 text-brand" aria-hidden="true" /> {practice.practiceName}
-        </p>
-      )}
-      {service && (
-        <p className="mt-3 flex items-center gap-2 font-bold text-navy">
-          <service.icon className="size-5 text-brand" aria-hidden="true" /> {service.name}
-        </p>
-      )}
-    </div>
-    {browseButton}
-    </>
+    <IntakeWizard
+      initial={{
+        zip: str(params.zip),
+        service: str(params.service),
+        practice: practice && /^[a-z0-9-]{1,80}$/.test(practice) ? practice : undefined,
+      }}
+      insurancePlans={insurancePlans}
+    />
   );
 }

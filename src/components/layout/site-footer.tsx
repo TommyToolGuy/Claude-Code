@@ -60,8 +60,6 @@ export function SiteFooter() {
   );
 }
 
-/** Cached at build time so the page can stay static; refreshes on each deploy. */
-async function CopyrightYear() {
-  "use cache";
+function CopyrightYear() {
   return <>{new Date().getFullYear()}</>;
 }

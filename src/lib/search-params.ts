@@ -20,6 +20,10 @@ export const searchFiltersSchema = z.object({
     .string()
     .optional()
     .transform((v) => v === "1" || v === "on"),
+  accepting: z
+    .string()
+    .optional()
+    .transform((v) => v === "1" || v === "on"),
 });
 
 export type SearchFilters = z.infer<typeof searchFiltersSchema>;
@@ -32,5 +36,6 @@ export function parseSearchFilters(params: Record<string, string | string[] | un
     service: first(params.service) || undefined,
     insurance: first(params.insurance) || undefined,
     emergency: first(params.emergency),
+    accepting: first(params.accepting),
   });
 }

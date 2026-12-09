@@ -11,6 +11,8 @@ A free-for-patients service that connects people in Las Vegas and Henderson with
 5. Create the tables and load fictional sample practices: `npm run db:migrate` then `npm run db:seed`
 6. Run `npm run dev` and open http://localhost:3000. Try http://localhost:3000/dentists?zip=89052
 
+To put the site online with Cloudflare, follow `docs/DEPLOY-CLOUDFLARE.md`.
+
 Other commands: `npm run build` (production build), `npm run lint` (code checks), `npm test` (automated tests). See `docs/DATABASE.md` for database commands.
 
 ## Build phases
@@ -19,8 +21,8 @@ Other commands: `npm run build` (production build), `npm run lint` (code checks)
 |---|---|---|
 | 1 | Next.js app, design system, header/footer, Homepage, How It Works | Done |
 | 2 | Database, schema, migrations, sample data, dentist profiles, location search | Done |
-| 3 | Patient intake wizard, referrals, matching engine, search results | Next |
-| 4 | Dentist registration, dashboard, verification, referral management | |
+| 3 | Patient intake wizard, referrals, matching engine, search results | Done |
+| 4 | Dentist registration, dashboard, verification, referral management | Next |
 | 5 | Admin dashboard, roles, analytics, subscriptions | |
 | 6 | Integrations, notifications, security controls, consent workflows | |
 | 7 | Full testing and deployment documentation | |

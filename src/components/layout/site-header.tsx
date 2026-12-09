@@ -30,7 +30,7 @@ export function SiteHeader() {
       )}
     >
       <Container className="flex h-18 items-center justify-between gap-6">
-        <Logo />
+        <Logo priority />
 
         <nav aria-label="Main" className="hidden lg:block">
           <Suspense fallback={<DesktopLinks pathname={null} />}>

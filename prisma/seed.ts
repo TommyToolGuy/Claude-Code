@@ -389,6 +389,20 @@ async function main() {
   const starter = await db.subscriptionPlan.findUniqueOrThrow({ where: { code: "growth" } });
   const now = new Date();
 
+  // Clear test referrals that point at sample practices so they can be re-created.
+  // Only touches data linked to isSampleData practices.
+  const testReferrals = await db.referral.findMany({
+    where: { matches: { some: { dentist: { isSampleData: true } } } },
+    select: { id: true, patientId: true },
+  });
+  if (testReferrals.length) {
+    const patientIds = testReferrals.map((r) => r.patientId).filter((id): id is string => Boolean(id));
+    await db.auditLog.deleteMany({ where: { entityType: "referral", entityId: { in: testReferrals.map((r) => r.id) } } });
+    await db.referral.deleteMany({ where: { id: { in: testReferrals.map((r) => r.id) } } });
+    await db.patient.deleteMany({ where: { id: { in: patientIds } } });
+    console.log(`  cleared ${testReferrals.length} test referrals`);
+  }
+
   for (const [i, p] of practices.entries()) {
     const phone = `(702) 555-01${String(10 + i).padStart(2, "0")}`;
     const verified = p.verification === "VERIFIED";

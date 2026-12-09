@@ -20,7 +20,7 @@ export function SearchForm({
   zipError,
   className,
 }: {
-  values: { zip?: string; radius: number; service?: string; insurance?: string; emergency: boolean };
+  values: { zip?: string; radius: number; service?: string; insurance?: string; emergency: boolean; accepting: boolean };
   services: Option[];
   insurancePlans: Option[];
   zipError?: string;
@@ -94,10 +94,16 @@ export function SearchForm({
         </Button>
       </div>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <label className="inline-flex cursor-pointer items-center gap-2.5 text-sm font-semibold text-navy">
-          <input type="checkbox" name="emergency" value="1" defaultChecked={values.emergency} className="size-5 rounded accent-brand" />
-          Only offices that offer emergency visits
-        </label>
+        <div className="flex flex-wrap gap-x-6 gap-y-2">
+          <label className="inline-flex cursor-pointer items-center gap-2.5 text-sm font-semibold text-navy">
+            <input type="checkbox" name="accepting" value="1" defaultChecked={values.accepting} className="size-5 rounded accent-brand" />
+            Accepting new patients
+          </label>
+          <label className="inline-flex cursor-pointer items-center gap-2.5 text-sm font-semibold text-navy">
+            <input type="checkbox" name="emergency" value="1" defaultChecked={values.emergency} className="size-5 rounded accent-brand" />
+            Offers emergency visits
+          </label>
+        </div>
         {zipError && (
           <p id="zip-error" role="alert" className="text-sm font-semibold text-danger">
             {zipError}

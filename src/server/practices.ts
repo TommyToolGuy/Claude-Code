@@ -1,6 +1,6 @@
 import "server-only";
-import { cacheLife, cacheTag } from "next/cache";
-import { db } from "./db";
+import { cache } from "react";
+import { getDb } from "./db";
 import { boundingBox, distanceMiles } from "@/lib/geo";
 import type { WeeklyHours } from "@/lib/hours";
 import type { PracticeStatus, Prisma } from "@/generated/prisma/client";
@@ -17,12 +17,10 @@ const practiceInclude = {
   insurance: { include: { insurancePlan: true }, where: { insurancePlan: { isActive: true } }, orderBy: { insurancePlan: { name: "asc" } } },
 } satisfies Prisma.DentistInclude;
 
-/** Full public profile for one practice. Cached for a few minutes. */
-export async function getPracticeProfile(slug: string) {
-  "use cache";
-  cacheLife("minutes");
-  cacheTag(`practice:${slug}`, "practices");
+/** Full public profile for one practice. Deduplicated within a single page request. */
+export const getPracticeProfile = cache(async function getPracticeProfile(slug: string) {
 
+  const db = await getDb();
   const practice = await db.dentist.findFirst({
     where: { slug, status: { in: VIEWABLE } },
     include: practiceInclude,
@@ -32,15 +30,13 @@ export async function getPracticeProfile(slug: string) {
     ...practice,
     locations: practice.locations.map((l) => ({ ...l, hours: (l.hours as WeeklyHours | null) ?? null })),
   };
-}
+});
 
 export type PracticeProfile = NonNullable<Awaited<ReturnType<typeof getPracticeProfile>>>;
 
 /** Look up a ZIP code's center point and whether it's in an active service area. */
 export async function resolveZip(zip: string) {
-  "use cache";
-  cacheLife("days");
-  cacheTag("zip-codes");
+  const db = await getDb();
   const row = await db.zipCode.findUnique({ where: { zip }, include: { serviceArea: true } });
   if (!row) return null;
   return {
@@ -60,6 +56,8 @@ export type LocationSearchInput = {
   service?: string;
   insurance?: string;
   emergencyOnly?: boolean;
+  /** Only offices that have confirmed they're taking new patients. */
+  acceptingOnly?: boolean;
 };
 
 export type LocationSearchResult =
@@ -83,17 +81,16 @@ export async function searchPractices(input: LocationSearchInput): Promise<Locat
 }
 
 async function searchByLocation(lat: number, lng: number, input: LocationSearchInput) {
-  "use cache";
-  cacheLife("minutes");
-  cacheTag("practices");
 
   const box = boundingBox(lat, lng, input.radiusMiles);
+  const db = await getDb();
   const locations = await db.dentistLocation.findMany({
     where: {
       isActive: true,
       latitude: { gte: box.minLat, lte: box.maxLat },
       longitude: { gte: box.minLng, lte: box.maxLng },
       ...(input.emergencyOnly ? { offersEmergencyVisits: true } : {}),
+      ...(input.acceptingOnly ? { availability: { in: ["ACCEPTING_NEW_PATIENTS" as const, "LIMITED" as const] } } : {}),
       dentist: {
         status: { in: SEARCHABLE },
         ...(input.service ? { services: { some: { service: { slug: input.service } } } } : {}),
@@ -115,9 +112,7 @@ async function searchByLocation(lat: number, lng: number, input: LocationSearchI
 
 /** Options for the search filters. */
 export async function getFilterOptions() {
-  "use cache";
-  cacheLife("hours");
-  cacheTag("catalog");
+  const db = await getDb();
   const [services, insurancePlans] = await Promise.all([
     db.service.findMany({ where: { isActive: true }, orderBy: { sortOrder: "asc" }, select: { slug: true, name: true } }),
     db.insurancePlan.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { slug: true, name: true } }),

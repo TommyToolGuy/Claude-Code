@@ -1,0 +1,26 @@
+// Cloudflare Workers settings. See docs/DEPLOY-CLOUDFLARE.md for the step-by-step guide.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "smile702",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "vars": {
+    "DEPLOY_TARGET": "cloudflare"
+  },
+  // Connection to your PostgreSQL database through Cloudflare Hyperdrive.
+  // Replace the id after running: npx wrangler hyperdrive create smile702-db --connection-string="..."
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "REPLACE_WITH_YOUR_HYPERDRIVE_ID",
+      // Used only for local testing (npm run cf:preview).
+      "localConnectionString": "postgresql://smile702:devpassword@localhost:5432/smile702"
+    }
+  ],
+  "observability": { "enabled": true }
+}

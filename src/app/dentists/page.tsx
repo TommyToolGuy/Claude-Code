@@ -53,7 +53,7 @@ async function SearchArea({ searchParams, part }: { searchParams: PageProps<"/de
   const parsed = parseSearchFilters(await searchParams);
   const options = await getFilterOptions();
   const zipError = parsed.success ? undefined : parsed.error.issues.find((i) => i.path[0] === "zip")?.message;
-  const values = parsed.success ? parsed.data : { radius: 10, emergency: false };
+  const values = parsed.success ? parsed.data : { radius: 10, emergency: false, accepting: false };
 
   if (part === "form") {
     return <SearchForm className="mt-8" values={values} zipError={zipError} {...options} />;
@@ -71,7 +71,7 @@ async function SearchArea({ searchParams, part }: { searchParams: PageProps<"/de
 
   const f = parsed.data;
   const zip = f.zip!;
-  const search = await searchPractices({ zip, radiusMiles: f.radius, service: f.service, insurance: f.insurance, emergencyOnly: f.emergency });
+  const search = await searchPractices({ zip, radiusMiles: f.radius, service: f.service, insurance: f.insurance, emergencyOnly: f.emergency, acceptingOnly: f.accepting });
 
   if (!search.ok) {
     return <EmptyState icon={<MapPinOff className="size-8" aria-hidden="true" />} title={`We couldn't find ZIP ${zip}`} body="Please double-check it. We currently serve Nevada ZIP codes in the Las Vegas valley." />;
@@ -82,7 +82,7 @@ async function SearchArea({ searchParams, part }: { searchParams: PageProps<"/de
   const planName = options.insurancePlans.find((p) => p.slug === f.insurance)?.name;
   const nextRadius = RADIUS_OPTIONS.find((r) => r > f.radius);
   const widerHref = nextRadius
-    ? `/dentists?${new URLSearchParams({ zip, radius: String(nextRadius), ...(f.service ? { service: f.service } : {}), ...(f.insurance ? { insurance: f.insurance } : {}), ...(f.emergency ? { emergency: "1" } : {}) })}`
+    ? `/dentists?${new URLSearchParams({ zip, radius: String(nextRadius), ...(f.service ? { service: f.service } : {}), ...(f.insurance ? { insurance: f.insurance } : {}), ...(f.emergency ? { emergency: "1" } : {}), ...(f.accepting ? { accepting: "1" } : {}) })}`
     : null;
 
   return (
@@ -97,9 +97,9 @@ async function SearchArea({ searchParams, part }: { searchParams: PageProps<"/de
         {results.length} {results.length === 1 ? "office" : "offices"} within {f.radius} miles of {zip}
         <span className="font-semibold text-ink-muted"> ({origin.city})</span>
       </h2>
-      {(serviceName || planName || f.emergency) && (
+      {(serviceName || planName || f.emergency || f.accepting) && (
         <p className="mt-2 text-ink-muted">
-          Showing {[serviceName, planName && `practices that work with ${planName}`, f.emergency && "emergency visits"].filter(Boolean).join(" · ")}
+          Showing {[serviceName, planName && `practices that work with ${planName}`, f.accepting && "accepting new patients", f.emergency && "emergency visits"].filter(Boolean).join(" · ")}
         </p>
       )}
 

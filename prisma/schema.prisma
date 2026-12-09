@@ -11,9 +11,19 @@
 //   carries a verification status and date so unverified data can be labeled.
 // - Every table has created_at / updated_at timestamps.
 
+// Client for Node.js: local development, seeding, and regular servers.
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
+}
+
+// Client for Cloudflare Workers. next.config.ts swaps it in when DEPLOY_TARGET=cloudflare.
+generator cloudflare {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma-cf"
+  runtime  = "cloudflare"
+  // The "small" query compiler keeps the Worker under the size limit.
+  compilerBuild = "small"
 }
 
 datasource db {

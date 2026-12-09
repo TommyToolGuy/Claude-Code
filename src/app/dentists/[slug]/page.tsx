@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -42,12 +41,9 @@ export async function generateMetadata({ params }: PageProps<"/dentists/[slug]">
   };
 }
 
+// No Suspense wrapper here on purpose: an unknown practice must return a real 404 status.
 export default function PracticePage({ params }: PageProps<"/dentists/[slug]">) {
-  return (
-    <Suspense fallback={<ProfileSkeleton />}>
-      <PracticeProfileView params={params} />
-    </Suspense>
-  );
+  return <PracticeProfileView params={params} />;
 }
 
 async function PracticeProfileView({ params }: { params: PageProps<"/dentists/[slug]">["params"] }) {
@@ -342,22 +338,5 @@ async function PracticeProfileView({ params }: { params: PageProps<"/dentists/[s
         </aside>
       </Container>
     </>
-  );
-}
-
-function ProfileSkeleton() {
-  return (
-    <div role="status" aria-label="Loading practice" className="animate-pulse">
-      <div className="bg-sky py-16">
-        <Container>
-          <div className="h-6 w-40 rounded-full bg-white/80" />
-          <div className="mt-6 h-12 w-2/3 rounded-xl bg-white/80" />
-          <div className="mt-4 h-6 w-1/2 rounded-lg bg-white/80" />
-        </Container>
-      </div>
-      <Container className="py-12">
-        <div className="h-64 rounded-card bg-sky-50" />
-      </Container>
-    </div>
   );
 }
