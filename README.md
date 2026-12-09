@@ -13,6 +13,11 @@ A free-for-patients service that connects people in Las Vegas and Henderson with
 
 To put the site online with Cloudflare, follow `docs/DEPLOY-CLOUDFLARE.md`.
 
+Sample sign-ins on your computer (created by `npm run db:seed`, local database only):
+- Dentist: `dentist@example.com` / `Smile702-dentist-dev!` (Juniper Ridge Family Dental, with sample referrals)
+- Practice waiting for review: `pending@example.com` / `Smile702-dentist-dev!`
+- Admin: `admin@example.com` / `Smile702-admin-dev!` (verification queue at /admin)
+
 Other commands: `npm run build` (production build), `npm run lint` (code checks), `npm test` (automated tests). See `docs/DATABASE.md` for database commands.
 
 ## Build phases
@@ -22,8 +27,8 @@ Other commands: `npm run build` (production build), `npm run lint` (code checks)
 | 1 | Next.js app, design system, header/footer, Homepage, How It Works | Done |
 | 2 | Database, schema, migrations, sample data, dentist profiles, location search | Done |
 | 3 | Patient intake wizard, referrals, matching engine, search results | Done |
-| 4 | Dentist registration, dashboard, verification, referral management | Next |
-| 5 | Admin dashboard, roles, analytics, subscriptions | |
+| 4 | Dentist registration, dashboard, verification, referral management | Done |
+| 5 | Admin dashboard, roles, analytics, subscriptions | Next |
 | 6 | Integrations, notifications, security controls, consent workflows | |
 | 7 | Full testing and deployment documentation | |
 

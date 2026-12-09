@@ -18,8 +18,9 @@ The site runs on **Cloudflare Workers** (using the OpenNext adapter). The databa
 2. **Create the tables and load sample data.** In this folder run (paste your string in place of `...`):
    ```
    DATABASE_URL="postgresql://..." npm run db:deploy
-   DATABASE_URL="postgresql://..." npm run db:seed
+   DATABASE_URL="postgresql://..." SEED_ADMIN_PASSWORD="choose-a-strong-one" SEED_DENTIST_PASSWORD="another-strong-one" npm run db:seed
    ```
+   The two passwords are for the sample admin and dentist sign-ins. Without them those accounts are created but can't sign in.
 
 3. **Log in to Cloudflare from your computer:**
    ```

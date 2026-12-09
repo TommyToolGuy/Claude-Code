@@ -9,7 +9,7 @@
 | Icons | Lucide (plus a custom tooth icon) | Clean line icons that match the brand. |
 | Font | Manrope (bundled with the site) | No calls to Google Fonts, so no visitor data goes to a third party. |
 | Database (Phase 2) | PostgreSQL with Prisma | Reliable, widely supported, and runs on AWS (RDS) with encryption at rest. |
-| Sign-in (Phase 4/5) | AWS Cognito | Separate roles for patients, dentists and admins, with AWS's HIPAA-eligible service list and BAA available. |
+| Sign-in (Phase 4) | Built-in email + password (PBKDF2-SHA256 hashes, database sessions with HttpOnly cookies, lockout after 5 wrong tries) | Works on Cloudflare Workers with no extra service. Kept in separate tables (`user_credentials`, `sessions`) so AWS Cognito can replace it later. Roles: DENTIST (owner/manager/staff per practice) and ADMIN. |
 | Billing (Phase 5) | Stripe | Dentist subscriptions only. Patients never pay. |
 
 ## Recommended environments
@@ -40,3 +40,12 @@ docs/                  Documentation like this file
 - No analytics, advertising pixels or third-party scripts are installed. Any added later must never receive patient information.
 - Practices pay a flat membership, disclosed in the footer and on How It Works. No per-referral fee feature will be switched on without legal review (Nevada NRS 631.3465).
 - Testimonials are marked as samples. Replace them only with real stories collected with written permission.
+
+
+## Dentist portal privacy rules (Phase 4)
+
+- Every portal query is filtered by the signed-in user's practice (`requirePractice()` in `src/server/auth/practice.ts`).
+- A practice sees a request only after it was sent to them; backup matches are never visible.
+- Patient name and contact details appear only after the practice accepts; each view writes a `referral.patient_viewed` audit log entry.
+- If a practice declines or doesn't answer, the request is NOT passed to the next practice, because the patient only agreed to share with the practices named on their request. Asking the patient about the next practice needs notifications (Phase 6).
+- New practices stay hidden until an admin checks each license on the Nevada State Board of Dental Examiners lookup and approves them (`/admin/verifications`).

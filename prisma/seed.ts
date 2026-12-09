@@ -10,6 +10,8 @@
  * Run with: npm run db:seed   (safe to run more than once)
  */
 import "dotenv/config";
+import { hashPassword } from "../src/server/auth/password";
+import { CONSENT_VERSION, TERMS_CONSENT_TEXT, contactConsentText, shareConsentText } from "../src/content/consent";
 import { PrismaPg } from "@prisma/adapter-pg";
 import {
   AvailabilityStatus,
@@ -375,12 +377,28 @@ async function main() {
     },
   });
 
+  // Sign-in accounts. Default passwords are used ONLY against a database on this
+  // computer. For a hosted database, set SEED_ADMIN_PASSWORD / SEED_DENTIST_PASSWORD,
+  // otherwise the accounts are created without a password (they can't sign in).
+  const localDb = /@(localhost|127\.0\.0\.1)[:/]/.test(process.env.DATABASE_URL ?? "");
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD ?? (localDb ? "Smile702-admin-dev!" : null);
+  const dentistPassword = process.env.SEED_DENTIST_PASSWORD ?? (localDb ? "Smile702-dentist-dev!" : null);
+
+  async function upsertLogin(email: string, role: "ADMIN" | "DENTIST", firstName: string, lastName: string, password: string | null) {
+    const user = await db.user.upsert({ where: { email }, update: {}, create: { email, role, firstName, lastName } });
+    if (password) {
+      const passwordHash = await hashPassword(password);
+      await db.userCredential.upsert({
+        where: { userId: user.id },
+        update: { passwordHash, failedLoginCount: 0, lockedUntil: null },
+        create: { userId: user.id, passwordHash },
+      });
+    }
+    return user;
+  }
+
   console.log("Seeding fictional admin user…");
-  await db.user.upsert({
-    where: { email: "admin@example.com" },
-    update: {},
-    create: { email: "admin@example.com", role: "ADMIN", firstName: "Sample", lastName: "Admin" },
-  });
+  await upsertLogin("admin@example.com", "ADMIN", "Sample", "Admin", adminPassword);
 
   console.log("Seeding fictional sample practices…");
   const services = new Map((await db.service.findMany()).map((s) => [s.slug, s.id]));
@@ -478,6 +496,100 @@ async function main() {
       },
     });
     console.log(`  ✓ ${dentist.practiceName}`);
+  }
+
+  console.log("Seeding demo dentist login and sample referrals…");
+  const demoUser = await upsertLogin("dentist@example.com", "DENTIST", "Sample", "Dentist", dentistPassword);
+  const demo = await db.dentist.findUniqueOrThrow({
+    where: { slug: "juniper-ridge-family-dental" },
+    include: { locations: { where: { isPrimary: true } } },
+  });
+  await db.practiceMember.create({ data: { dentistId: demo.id, userId: demoUser.id, role: "OWNER" } });
+  const reviewUser = await upsertLogin("pending@example.com", "DENTIST", "Sample", "Applicant", dentistPassword);
+  const pending = await db.dentist.findUniqueOrThrow({ where: { slug: "centennial-hills-dental-care" } });
+  await db.practiceMember.create({ data: { dentistId: pending.id, userId: reviewUser.id, role: "OWNER" } });
+  await db.dentist.update({ where: { id: pending.id }, data: { verificationSubmittedAt: now } });
+
+  const svc = (slug: string) => services.get(slug)!;
+  const sampleRequests = [
+    { ref: "S7-SAMPLE2A", first: "Sample", last: "Patient A", phone: "(702) 555-0181", contact: "phone" as const, service: "general", urgency: "THIS_WEEK" as const, pay: "INSURANCE" as const, plan: "delta-dental-ppo", zip: "89123", status: "OFFERED" as const, hoursAgo: 3 },
+    { ref: "S7-SAMPLE3B", first: "Sample", last: "Patient B", phone: "(702) 555-0182", contact: "sms" as const, service: "emergency", urgency: "EMERGENCY" as const, pay: "SELF_PAY" as const, plan: null, zip: "89120", status: "ACCEPTED" as const, hoursAgo: 30 },
+    { ref: "S7-SAMPLE4C", first: "Sample", last: "Patient C", phone: "(702) 555-0183", contact: "email" as const, service: "general", urgency: "FLEXIBLE" as const, pay: "NOT_SURE" as const, plan: null, zip: "89074", status: "DECLINED" as const, hoursAgo: 80 },
+  ];
+  for (const r of sampleRequests) {
+    const at = new Date(now.getTime() - r.hoursAgo * 3_600_000);
+    const z = zips.get(r.zip)!;
+    const patient = await db.patient.create({
+      data: {
+        firstName: r.first,
+        lastName: r.last,
+        email: `${r.last.toLowerCase().replace(/\s+/g, "-")}@example.com`,
+        phone: r.phone,
+        preferredContact: r.contact,
+        zip: r.zip,
+        dataRetentionUntil: new Date(now.getTime() + 730 * 86_400_000),
+      },
+    });
+    const referral = await db.referral.create({
+      data: {
+        reference: r.ref,
+        patientId: patient.id,
+        zip: r.zip,
+        latitude: z.lat,
+        longitude: z.lng,
+        serviceId: svc(r.service),
+        urgency: r.urgency,
+        paymentPreference: r.pay,
+        insurancePlanId: r.plan ? plans.get(r.plan) : null,
+        mode: "EXCLUSIVE",
+        status: r.status === "OFFERED" ? "SENT_TO_PRACTICE" : r.status === "ACCEPTED" ? "ACCEPTED" : "DECLINED_ALL",
+        submittedAt: at,
+        source: "sample",
+      },
+    });
+    const match = await db.referralMatch.create({
+      data: {
+        referralId: referral.id,
+        dentistId: demo.id,
+        locationId: demo.locations[0].id,
+        rank: 1,
+        score: 82,
+        scoreBreakdown: { note: "sample data" },
+        distanceMiles: 3.2,
+        status: r.status,
+        offeredAt: at,
+        expiresAt: new Date(at.getTime() + 48 * 3_600_000),
+        respondedAt: r.status === "OFFERED" ? null : new Date(at.getTime() + 2 * 3_600_000),
+        declineReason: r.status === "DECLINED" ? "No appointments in the requested time frame" : null,
+        outcome: r.status === "ACCEPTED" ? "CONTACTED" : null,
+        outcomeUpdatedAt: r.status === "ACCEPTED" ? new Date(at.getTime() + 3 * 3_600_000) : null,
+      },
+    });
+    const consent = { patientId: patient.id, referralId: referral.id, granted: true, version: CONSENT_VERSION, grantedAt: at };
+    await db.consentRecord.createMany({
+      data: [
+        { ...consent, type: "TERMS_OF_SERVICE", textSnapshot: TERMS_CONSENT_TEXT },
+        { ...consent, dentistId: demo.id, type: "SHARE_WITH_PRACTICE", textSnapshot: shareConsentText([demo.practiceName]) },
+        { ...consent, type: r.contact === "sms" ? "CONTACT_BY_SMS" : r.contact === "email" ? "CONTACT_BY_EMAIL" : "CONTACT_BY_PHONE", textSnapshot: contactConsentText(r.contact) },
+      ],
+    });
+    await db.referralEvent.createMany({
+      data: [
+        { referralId: referral.id, type: "submitted", createdAt: at, data: { sample: true } },
+        { referralId: referral.id, matchId: match.id, type: "offered", createdAt: at },
+        ...(r.status === "OFFERED" ? [] : [{ referralId: referral.id, matchId: match.id, type: r.status === "ACCEPTED" ? "accepted" : "declined", createdAt: new Date(at.getTime() + 2 * 3_600_000) }]),
+      ],
+    });
+  }
+
+  if (adminPassword && dentistPassword && localDb && !process.env.SEED_ADMIN_PASSWORD) {
+    console.log("\n  Local sign-ins (development only):");
+    console.log("    admin@example.com    / Smile702-admin-dev!");
+    console.log("    dentist@example.com  / Smile702-dentist-dev!   (Juniper Ridge Family Dental)");
+    console.log("    pending@example.com  / Smile702-dentist-dev!   (Centennial Hills, waiting for review)\n");
+  } else if (!adminPassword || !dentistPassword) {
+    console.log("\n  Sign-in accounts were created WITHOUT passwords (hosted database).");
+    console.log("  Set SEED_ADMIN_PASSWORD and SEED_DENTIST_PASSWORD and re-run the seed to enable them.\n");
   }
 
   console.log("Done. All practice data is fictional.");

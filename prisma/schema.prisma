@@ -19,9 +19,9 @@ generator client {
 
 // Client for Cloudflare Workers. next.config.ts swaps it in when DEPLOY_TARGET=cloudflare.
 generator cloudflare {
-  provider = "prisma-client"
-  output   = "../src/generated/prisma-cf"
-  runtime  = "cloudflare"
+  provider      = "prisma-client"
+  output        = "../src/generated/prisma-cf"
+  runtime       = "cloudflare"
   // The "small" query compiler keeps the Worker under the size limit.
   compilerBuild = "small"
 }
@@ -142,6 +142,16 @@ enum SubscriptionStatus {
   INCOMPLETE
 }
 
+/// What the practice reports after accepting a referral. For tracking only:
+/// fees are never tied to these outcomes.
+enum MatchOutcome {
+  CONTACTED
+  APPOINTMENT_SCHEDULED
+  COMPLETED
+  UNABLE_TO_REACH
+  PATIENT_DECLINED
+}
+
 enum ReviewStatus {
   PENDING
   PUBLISHED
@@ -185,12 +195,15 @@ model User {
   createdAt   DateTime   @default(now()) @map("created_at")
   updatedAt   DateTime   @updatedAt @map("updated_at")
 
-  patient         Patient?
-  practiceMembers PracticeMember[]
-  referralEvents  ReferralEvent[]
-  notifications   Notification[]
-  auditLogs       AuditLog[]
-  matchingConfigs MatchingConfig[]
+  patient              Patient?
+  credential           UserCredential?
+  sessions             Session[]
+  agreementAcceptances AgreementAcceptance[]
+  practiceMembers      PracticeMember[]
+  referralEvents       ReferralEvent[]
+  notifications        Notification[]
+  auditLogs            AuditLog[]
+  matchingConfigs      MatchingConfig[]
 
   @@index([role, status])
   @@map("users")
@@ -235,7 +248,9 @@ model Dentist {
   status                  PracticeStatus     @default(DRAFT)
   verificationStatus      VerificationStatus @default(UNVERIFIED) @map("verification_status")
   verifiedAt              DateTime?          @map("verified_at")
-  verificationNotes       String?            @map("verification_notes")
+  verificationNotes       String?            @map("verification_notes") // internal admin notes
+  verificationSubmittedAt DateTime?          @map("verification_submitted_at")
+  reviewMessage           String?            @map("review_message") // message from the admin that the practice can see
   acceptsSelfPay          Boolean?           @map("accepts_self_pay") // null = not confirmed
   offersMembershipPlan    Boolean?           @map("offers_membership_plan")
   languages               String[]           @default([])
@@ -255,6 +270,7 @@ model Dentist {
   subscriptions  Subscription[]
   reviews        Review[]
   consentRecords ConsentRecord[]
+  agreements     AgreementAcceptance[]
 
   @@index([status, verificationStatus])
   @@map("dentists")
@@ -475,21 +491,23 @@ model Referral {
 
 /// A practice location proposed for (or offered) a referral, with its score.
 model ReferralMatch {
-  id             String      @id @default(cuid())
-  referralId     String      @map("referral_id")
-  dentistId      String      @map("dentist_id")
-  locationId     String      @map("location_id")
-  rank           Int
-  score          Float
-  scoreBreakdown Json        @map("score_breakdown") // points per factor, for transparency
-  distanceMiles  Float?      @map("distance_miles")
-  status         MatchStatus @default(PROPOSED)
-  offeredAt      DateTime?   @map("offered_at")
-  respondedAt    DateTime?   @map("responded_at")
-  expiresAt      DateTime?   @map("expires_at")
-  declineReason  String?     @map("decline_reason")
-  createdAt      DateTime    @default(now()) @map("created_at")
-  updatedAt      DateTime    @updatedAt @map("updated_at")
+  id               String        @id @default(cuid())
+  referralId       String        @map("referral_id")
+  dentistId        String        @map("dentist_id")
+  locationId       String        @map("location_id")
+  rank             Int
+  score            Float
+  scoreBreakdown   Json          @map("score_breakdown") // points per factor, for transparency
+  distanceMiles    Float?        @map("distance_miles")
+  status           MatchStatus   @default(PROPOSED)
+  offeredAt        DateTime?     @map("offered_at")
+  respondedAt      DateTime?     @map("responded_at")
+  expiresAt        DateTime?     @map("expires_at")
+  declineReason    String?       @map("decline_reason")
+  outcome          MatchOutcome? // set by the practice after accepting
+  outcomeUpdatedAt DateTime?     @map("outcome_updated_at")
+  createdAt        DateTime      @default(now()) @map("created_at")
+  updatedAt        DateTime      @updatedAt @map("updated_at")
 
   referral Referral        @relation(fields: [referralId], references: [id], onDelete: Cascade)
   dentist  Dentist         @relation(fields: [dentistId], references: [id], onDelete: Restrict)
@@ -668,4 +686,62 @@ model AuditLog {
   @@index([actorUserId, createdAt])
   @@index([createdAt])
   @@map("audit_logs")
+}
+
+// ───────────────────────────── Sign-in ─────────────────────────────
+// Built-in email + password sign-in. Kept in separate tables so it can be
+// replaced by AWS Cognito later without touching the rest of the data.
+
+model UserCredential {
+  userId            String    @id @map("user_id")
+  passwordHash      String    @map("password_hash") // PBKDF2-SHA256, never the password itself
+  passwordUpdatedAt DateTime  @default(now()) @map("password_updated_at")
+  failedLoginCount  Int       @default(0) @map("failed_login_count")
+  lockedUntil       DateTime? @map("locked_until")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_credentials")
+}
+
+model Session {
+  id         String    @id @default(cuid())
+  userId     String    @map("user_id")
+  tokenHash  String    @unique @map("token_hash") // SHA-256 of the cookie value; the raw token is never stored
+  expiresAt  DateTime  @map("expires_at")
+  lastSeenAt DateTime  @default(now()) @map("last_seen_at")
+  revokedAt  DateTime? @map("revoked_at")
+  ipHash     String?   @map("ip_hash")
+  userAgent  String?   @map("user_agent")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+/// A practice user accepting the Dentist Participation Agreement / Terms (draft text snapshot kept).
+model AgreementAcceptance {
+  id           String   @id @default(cuid())
+  userId       String   @map("user_id")
+  dentistId    String?  @map("dentist_id")
+  document     String // e.g. "dentist-agreement", "terms"
+  version      String
+  textSnapshot String   @map("text_snapshot")
+  ipHash       String?  @map("ip_hash")
+  acceptedAt   DateTime @default(now()) @map("accepted_at")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dentist Dentist? @relation(fields: [dentistId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([dentistId])
+  @@map("agreement_acceptances")
 }
