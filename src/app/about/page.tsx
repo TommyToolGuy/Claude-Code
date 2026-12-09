@@ -49,7 +49,7 @@ export default function AboutPage() {
     <>
       <section className="bg-sky py-16 md:py-24">
         <Container className="max-w-3xl text-center">
-          <p className="text-sm font-bold uppercase tracking-[0.16em] text-brand">About {siteConfig.name}</p>
+          <p className="text-sm font-bold uppercase tracking-[0.16em] text-brand-600">About {siteConfig.name}</p>
           <h1 className="mt-3 text-4xl font-extrabold leading-tight md:text-5xl">Finding a dentist shouldn&apos;t feel like guesswork</h1>
           <p className="mt-6 text-lg leading-relaxed text-ink-muted">
             Most people pick a dentist from a list of names and hope it works out. Will they take my insurance? Can they see me soon? Do they do what I need? {siteConfig.name} exists
@@ -69,7 +69,7 @@ export default function AboutPage() {
             <p className="mt-4 text-lg leading-relaxed text-ink-muted">
               We&apos;re not a dental office and we don&apos;t give dental advice. We&apos;re the local guide that helps you get to the right one.
             </p>
-            <Link href="/how-it-works" className="mt-6 inline-block font-bold text-brand underline">
+            <Link href="/how-it-works" className="mt-6 inline-block font-bold text-brand-600 underline">
               See how it works
             </Link>
           </div>
@@ -92,7 +92,7 @@ export default function AboutPage() {
           <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {PRINCIPLES.map((p) => (
               <Card key={p.title} className="p-7">
-                <span className="grid size-12 place-items-center rounded-2xl bg-sky text-brand">
+                <span className="grid size-12 place-items-center rounded-2xl bg-sky text-brand-600">
                   <p.icon className="size-6" aria-hidden="true" />
                 </span>
                 <h3 className="mt-5 text-lg font-extrabold">{p.title}</h3>

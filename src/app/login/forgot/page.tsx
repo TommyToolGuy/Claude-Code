@@ -15,7 +15,7 @@ export default function ForgotPage() {
         <TextField name="email" label="Email" type="email" autoComplete="email" required />
       </ActionForm>
       <p className="mt-6 border-t border-line pt-5 text-sm">
-        <Link href="/login" className="font-bold text-brand hover:underline">
+        <Link href="/login" className="font-bold text-brand-600 hover:underline">
           Back to sign in
         </Link>
       </p>

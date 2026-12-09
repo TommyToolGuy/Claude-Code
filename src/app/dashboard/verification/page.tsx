@@ -35,7 +35,7 @@ export default async function VerificationPage() {
           </div>
         ) : v === "PENDING" ? (
           <div className="flex items-start gap-4">
-            <Clock className="size-10 shrink-0 text-brand" aria-hidden />
+            <Clock className="size-10 shrink-0 text-brand-600" aria-hidden />
             <div>
               <h2 className="text-xl font-extrabold">We&apos;re reviewing your practice</h2>
               <p className="mt-1 text-ink-muted">Submitted {formatDateTime(s.verificationSubmittedAt)}. Reviews usually take up to 2 business days. We&apos;ll contact you if we need anything.</p>
@@ -69,7 +69,7 @@ export default async function VerificationPage() {
         <ul className="space-y-3">
           {WHAT_WE_CHECK.map((w) => (
             <li key={w} className="flex gap-3">
-              <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-brand" aria-hidden /> {w}
+              <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-brand-600" aria-hidden /> {w}
             </li>
           ))}
         </ul>

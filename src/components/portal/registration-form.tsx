@@ -75,11 +75,11 @@ export function RegistrationForm({ services }: { services: { slug: string; name:
           label={
             <>
               I have read and agree to the{" "}
-              <Link href="/legal/dentist-agreement" target="_blank" className="font-bold text-brand underline">
+              <Link href="/legal/dentist-agreement" target="_blank" className="font-bold text-brand-600 underline">
                 Dentist Participation Agreement
               </Link>{" "}
               (draft) and the{" "}
-              <Link href="/legal/terms" target="_blank" className="font-bold text-brand underline">
+              <Link href="/legal/terms" target="_blank" className="font-bold text-brand-600 underline">
                 Terms of Service
               </Link>
               .

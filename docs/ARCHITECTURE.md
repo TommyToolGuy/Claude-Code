@@ -75,3 +75,11 @@ Checked on the server for every admin page and action (`src/lib/permissions.ts`)
 - **Two-step sign-in:** TOTP (`src/lib/totp.ts`), secrets AES-GCM encrypted (`src/server/crypto.ts`). Required for admins in production.
 - **Scheduled jobs:** `src/server/jobs.ts` via `POST /api/cron` (Cloudflare Cron Trigger every 15 minutes through `cloudflare/worker.ts`).
 - **Security headers:** CSP and private-page headers in `next.config.ts`. Rate limits are database-backed so they hold across Worker instances.
+
+## Testing and launch prep (Phase 7)
+
+- **Tests:** unit tests in `tests/*.test.ts` (Vitest); browser suites in `tests/e2e/` run by `npm run test:e2e`, including a permissions suite for every role and a crawl of every page at three screen sizes with an accessibility scan. See `docs/TESTING.md`.
+- **CI:** `.github/workflows/ci.yml` builds a fresh database from the migrations, checks for schema drift, seeds twice, builds, and runs all tests.
+- **Production data:** `npm run db:seed:prod` loads reference data only; `npm run admin:create-owner` creates the first Owner admin (`scripts/create-owner.ts`). A hosted database gets reference data only unless `SEED_SAMPLE_DATA=1` is set.
+- **Colors for text:** brand blue and teal are kept for fills; text uses the darker `brand-600` / `teal-700` (and `teal-300` on navy) so it meets WCAG AA contrast on the light blue backgrounds.
+- **Go-live steps:** `docs/LAUNCH-CHECKLIST.md`.

@@ -64,7 +64,7 @@ async function PracticeProfileView({ params }: { params: PageProps<"/dentists/[s
       <section className="bg-sky pt-8 pb-12 md:pb-16">
         <Container>
           <nav aria-label="Breadcrumb" className="text-sm">
-            <Link href={primary ? `/dentists?zip=${primary.zip}` : "/dentists"} className="inline-flex items-center gap-1.5 font-semibold text-brand hover:text-navy">
+            <Link href={primary ? `/dentists?zip=${primary.zip}` : "/dentists"} className="inline-flex items-center gap-1.5 font-semibold text-brand-600 hover:text-navy">
               <ArrowLeft className="size-4" aria-hidden="true" /> Back to dentists near {primary?.city ?? "you"}
             </Link>
           </nav>
@@ -77,7 +77,7 @@ async function PracticeProfileView({ params }: { params: PageProps<"/dentists/[s
               <h1 className="mt-4 text-4xl leading-tight font-extrabold md:text-5xl">{practice.practiceName}</h1>
               {primary && (
                 <p className="mt-3 flex items-start gap-2 text-lg text-ink-muted">
-                  <MapPin className="mt-1 size-5 shrink-0 text-brand" aria-hidden="true" /> {fullAddress(primary)}
+                  <MapPin className="mt-1 size-5 shrink-0 text-brand-600" aria-hidden="true" /> {fullAddress(primary)}
                 </p>
               )}
               {primary && <AvailabilityNote status={primary.availability} className="mt-3" />}
@@ -138,22 +138,22 @@ async function PracticeProfileView({ params }: { params: PageProps<"/dentists/[s
             <ul className="mt-6 flex flex-wrap gap-x-6 gap-y-3 text-sm font-semibold text-navy">
               {practice.languages.length > 0 && (
                 <li className="inline-flex items-center gap-2">
-                  <Languages className="size-4 text-brand" aria-hidden="true" /> {practice.languages.join(", ")}
+                  <Languages className="size-4 text-brand-600" aria-hidden="true" /> {practice.languages.join(", ")}
                 </li>
               )}
               {practice.acceptsSelfPay && (
                 <li className="inline-flex items-center gap-2">
-                  <Wallet className="size-4 text-brand" aria-hidden="true" /> Self-pay patients welcome
+                  <Wallet className="size-4 text-brand-600" aria-hidden="true" /> Self-pay patients welcome
                 </li>
               )}
               {practice.offersMembershipPlan && (
                 <li className="inline-flex items-center gap-2">
-                  <ShieldCheck className="size-4 text-brand" aria-hidden="true" /> In-office savings plan
+                  <ShieldCheck className="size-4 text-brand-600" aria-hidden="true" /> In-office savings plan
                 </li>
               )}
               {primary?.offersEmergencyVisits && (
                 <li className="inline-flex items-center gap-2">
-                  <Siren className="size-4 text-brand" aria-hidden="true" /> Emergency visits offered
+                  <Siren className="size-4 text-brand-600" aria-hidden="true" /> Emergency visits offered
                 </li>
               )}
             </ul>
@@ -207,7 +207,7 @@ async function PracticeProfileView({ params }: { params: PageProps<"/dentists/[s
                 const Icon = getServiceIcon(service.slug);
                 return (
                   <li key={service.slug} className="flex items-center gap-3 rounded-2xl border border-line p-4">
-                    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-sky text-brand">
+                    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-sky text-brand-600">
                       <Icon className="size-5" aria-hidden="true" />
                     </span>
                     <span className="font-bold text-navy">
@@ -260,7 +260,7 @@ async function PracticeProfileView({ params }: { params: PageProps<"/dentists/[s
                   <li key={l.id}>
                     <Card className="h-full p-5">
                       <p className="flex items-center gap-2 font-extrabold text-navy">
-                        <Building2 className="size-5 text-brand" aria-hidden="true" /> {l.name ?? (l.isPrimary ? "Main office" : "Office")}
+                        <Building2 className="size-5 text-brand-600" aria-hidden="true" /> {l.name ?? (l.isPrimary ? "Main office" : "Office")}
                       </p>
                       <p className="mt-2 text-sm text-ink">{fullAddress(l)}</p>
                       <AvailabilityNote status={l.availability} className="mt-2" />
@@ -279,7 +279,7 @@ async function PracticeProfileView({ params }: { params: PageProps<"/dentists/[s
             <ul className="mt-4 space-y-3 text-sm">
               {telHref && (
                 <li className="flex items-center gap-2.5">
-                  <Phone className="size-4 text-brand" aria-hidden="true" />
+                  <Phone className="size-4 text-brand-600" aria-hidden="true" />
                   <a href={telHref} className="font-semibold text-navy hover:underline">
                     {practice.phone}
                   </a>
@@ -287,7 +287,7 @@ async function PracticeProfileView({ params }: { params: PageProps<"/dentists/[s
               )}
               {practice.email && (
                 <li className="flex items-center gap-2.5">
-                  <Mail className="size-4 text-brand" aria-hidden="true" />
+                  <Mail className="size-4 text-brand-600" aria-hidden="true" />
                   <a href={`mailto:${practice.email}`} className="font-semibold text-navy hover:underline">
                     {practice.email}
                   </a>
@@ -295,7 +295,7 @@ async function PracticeProfileView({ params }: { params: PageProps<"/dentists/[s
               )}
               {practice.website && (
                 <li className="flex items-center gap-2.5">
-                  <Globe className="size-4 text-brand" aria-hidden="true" />
+                  <Globe className="size-4 text-brand-600" aria-hidden="true" />
                   <a href={practice.website} target="_blank" rel="noopener noreferrer" className="font-semibold text-navy hover:underline">
                     Practice website
                   </a>
@@ -304,7 +304,7 @@ async function PracticeProfileView({ params }: { params: PageProps<"/dentists/[s
             </ul>
 
             <h3 className="mt-6 flex items-center gap-2 text-base font-extrabold">
-              <Clock className="size-4 text-brand" aria-hidden="true" /> Office hours
+              <Clock className="size-4 text-brand-600" aria-hidden="true" /> Office hours
             </h3>
             {primary?.hours ? (
               <table className="mt-3 w-full text-sm">

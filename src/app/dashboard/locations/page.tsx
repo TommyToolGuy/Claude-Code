@@ -41,7 +41,7 @@ export default async function LocationsPage({ searchParams }: PageProps<"/dashbo
         {locations.map((l) => (
           <Card key={l.id} className={l.isActive ? "p-6" : "p-6 opacity-70"}>
             <div className="flex items-start gap-3">
-              <MapPin className="mt-1 size-5 shrink-0 text-brand" aria-hidden />
+              <MapPin className="mt-1 size-5 shrink-0 text-brand-600" aria-hidden />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="font-extrabold text-navy">{l.name ?? l.city}</p>

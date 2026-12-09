@@ -22,7 +22,7 @@ export default async function ReviewPracticePage({ params }: PageProps<"/admin/v
 
   return (
     <>
-      <Link href="/admin/verifications" className="inline-flex items-center gap-1.5 text-sm font-bold text-brand hover:underline">
+      <Link href="/admin/verifications" className="inline-flex items-center gap-1.5 text-sm font-bold text-brand-600 hover:underline">
         <ArrowLeft className="size-4" aria-hidden /> Queue
       </Link>
       <PageHeader title={d.practiceName} description={`Status: ${d.status.replace("_", " ").toLowerCase()} · verification: ${d.verificationStatus.toLowerCase()}`} />
@@ -45,7 +45,7 @@ export default async function ReviewPracticePage({ params }: PageProps<"/admin/v
         </Panel>
 
         <Panel title="How to verify" description="Look up each dentist by name and license number on the Nevada board's site. Confirm the license is active, the name matches, and note the expiry date.">
-          <a href={LOOKUP_URL} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 font-bold text-brand hover:underline">
+          <a href={LOOKUP_URL} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 font-bold text-brand-600 hover:underline">
             Open the NV State Board of Dental Examiners license lookup <ExternalLink className="size-4" aria-hidden />
           </a>
           <p className="mt-3 text-sm text-ink-muted">Also check that listed specialties (e.g. orthodontics) match a specialty license or permit.</p>

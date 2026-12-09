@@ -11,7 +11,7 @@ import { default as handler } from "../.open-next/worker.js";
 type Env = { CRON_SECRET?: string; NEXT_PUBLIC_SITE_URL?: string };
 type Ctx = { waitUntil(p: Promise<unknown>): void };
 
-export default {
+const worker = {
   fetch: handler.fetch,
 
   async scheduled(_event: unknown, env: Env, ctx: Ctx) {
@@ -24,3 +24,5 @@ export default {
     );
   },
 };
+
+export default worker;

@@ -9,7 +9,7 @@ export function FilterBar({ action, children }: { action: string; children: Reac
       <button type="submit" className="h-10 rounded-full bg-navy px-5 text-sm font-bold text-white hover:bg-navy-700">
         Apply
       </button>
-      <Link href={action} className="h-10 px-2 text-sm leading-10 font-semibold text-brand hover:underline">
+      <Link href={action} className="h-10 px-2 text-sm leading-10 font-semibold text-brand-600 hover:underline">
         Reset
       </Link>
     </form>
@@ -55,7 +55,7 @@ export function Pager({ base, params, page, total, pageSize }: { base: string; p
       {pages > 1 && (
         <span className="flex gap-2">
           {page > 1 && (
-            <Link href={href(page - 1)} className="font-bold text-brand hover:underline">
+            <Link href={href(page - 1)} className="font-bold text-brand-600 hover:underline">
               Previous
             </Link>
           )}
@@ -63,7 +63,7 @@ export function Pager({ base, params, page, total, pageSize }: { base: string; p
             Page {page} of {pages}
           </span>
           {page < pages && (
-            <Link href={href(page + 1)} className="font-bold text-brand hover:underline">
+            <Link href={href(page + 1)} className="font-bold text-brand-600 hover:underline">
               Next
             </Link>
           )}

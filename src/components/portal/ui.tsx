@@ -40,7 +40,7 @@ export function Stat({ label, value, hint }: { label: string; value: React.React
 export function EmptyState({ icon: Icon, title, children }: { icon: React.ComponentType<{ className?: string }>; title: string; children?: React.ReactNode }) {
   return (
     <div className="rounded-2xl border-2 border-dashed border-line px-6 py-12 text-center">
-      <Icon className="mx-auto size-8 text-brand" />
+      <Icon className="mx-auto size-8 text-brand-600" />
       <p className="mt-3 font-bold text-navy">{title}</p>
       {children && <div className="mx-auto mt-1 max-w-md text-sm text-ink-muted">{children}</div>}
     </div>

@@ -28,7 +28,7 @@ export default async function SecurityPage({ searchParams }: PageProps<"/account
     <div className="bg-sky py-12 md:py-16">
       <Container className="max-w-2xl space-y-6">
         {!user.needsTwoStepSetup && (
-          <Link href={back} className="inline-flex items-center gap-2 text-sm font-bold text-brand hover:underline">
+          <Link href={back} className="inline-flex items-center gap-2 text-sm font-bold text-brand-600 hover:underline">
             <ArrowLeft className="size-4" aria-hidden /> Back to {user.role === "ADMIN" ? "admin" : "your dashboard"}
           </Link>
         )}
@@ -41,7 +41,7 @@ export default async function SecurityPage({ searchParams }: PageProps<"/account
 
         <Card className="p-7">
           <h2 className="flex items-center gap-2 text-xl font-extrabold">
-            <ShieldCheck className="size-5 text-brand" aria-hidden /> Two-step sign-in
+            <ShieldCheck className="size-5 text-brand-600" aria-hidden /> Two-step sign-in
           </h2>
           {cred?.totpEnabledAt ? (
             <>
@@ -86,7 +86,7 @@ export default async function SecurityPage({ searchParams }: PageProps<"/account
         {!user.needsTwoStepSetup && (
           <Card className="p-7">
             <h2 className="flex items-center gap-2 text-xl font-extrabold">
-              <KeyRound className="size-5 text-brand" aria-hidden /> Devices
+              <KeyRound className="size-5 text-brand-600" aria-hidden /> Devices
             </h2>
             <p className="mt-2 text-ink-muted">Signed in somewhere you don&apos;t recognize? Sign out everywhere else, then change your password.</p>
             <ActionForm action={signOutOtherDevicesAction} submitLabel="Sign out other devices" submitVariant="outline" className="mt-5" idPrefix="dev-" />

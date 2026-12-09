@@ -35,7 +35,7 @@ export function SiteFooter() {
                 <ul className="mt-4 space-y-3 text-sm">
                   {group.links.map((link) => (
                     <li key={link.href}>
-                      <Link href={link.href} className="transition-colors hover:text-teal">
+                      <Link href={link.href} className="transition-colors hover:text-teal-300">
                         {link.label}
                       </Link>
                     </li>

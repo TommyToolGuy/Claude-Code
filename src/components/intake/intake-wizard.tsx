@@ -183,7 +183,7 @@ export function IntakeWizard({
                 ZIP code
               </label>
               <div className="relative max-w-xs">
-                <MapPin className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-brand" aria-hidden="true" />
+                <MapPin className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-brand-600" aria-hidden="true" />
                 <input
                   id="intake-zip"
                   inputMode="numeric"
@@ -272,7 +272,7 @@ export function IntakeWizard({
           {step === 4 && matches && (
             <Step
               headingRef={headingRef}
-              title={matches.length ? "Here are your best matches" : "We couldn't find a match yet"}
+              title={matches.length ? "Here are your matches" : "We couldn't find a match yet"}
               hint={
                 matches.length
                   ? "Only licensed, verified practices that offer this care and are taking new patients are included. You choose what happens next."
@@ -379,7 +379,7 @@ export function IntakeWizard({
 
               <div className="mt-8 rounded-2xl border border-line p-5">
                 <p className="flex items-center gap-2 font-bold text-navy">
-                  <Lock className="size-4 text-brand" aria-hidden="true" /> How we use your information
+                  <Lock className="size-4 text-brand-600" aria-hidden="true" /> How we use your information
                 </p>
                 <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-relaxed text-ink-muted">
                   <li>We share your name, contact details and request only with the practice{selectedMatches.length > 1 ? "s" : ""} listed above.</li>
@@ -388,7 +388,7 @@ export function IntakeWizard({
                   <li>If you give an email, we&apos;ll send updates and a private link where you can check your request, cancel it or delete your information. Our messages never include details about your care.</li>
                   <li>
                     You can ask us to delete your information at any time. See our{" "}
-                    <Link href="/legal/privacy" className="font-semibold text-brand underline" target="_blank">
+                    <Link href="/legal/privacy" className="font-semibold text-brand-600 underline" target="_blank">
                       Privacy Policy
                     </Link>
                     .
@@ -510,7 +510,7 @@ function ChoiceCard({ name, value, checked, onChange, label, hint, icon }: { nam
   return (
     <label className={cn(choiceBase, checked ? "border-brand bg-sky-50" : "border-line hover:border-brand/40")}>
       <input type="radio" name={name} value={value} checked={checked} onChange={onChange} className="sr-only" />
-      {icon && <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl", checked ? "bg-brand text-white" : "bg-sky text-brand")}>{icon}</span>}
+      {icon && <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl", checked ? "bg-brand text-white" : "bg-sky text-brand-600")}>{icon}</span>}
       <span className="flex-1">
         <span className="block font-bold text-navy">{label}</span>
         {hint && <span className="mt-0.5 block text-sm text-ink-muted">{hint}</span>}
@@ -526,7 +526,7 @@ function ModeCard({ checked, onChange, icon, label, hint }: { checked: boolean; 
   return (
     <label className={cn(choiceBase, "flex-col gap-2", checked ? "border-brand bg-sky-50" : "border-line hover:border-brand/40")}>
       <input type="radio" name="mode" checked={checked} onChange={onChange} className="sr-only" />
-      <span className={cn("grid size-9 place-items-center rounded-xl", checked ? "bg-brand text-white" : "bg-sky text-brand")} aria-hidden="true">
+      <span className={cn("grid size-9 place-items-center rounded-xl", checked ? "bg-brand text-white" : "bg-sky text-brand-600")} aria-hidden="true">
         {icon}
       </span>
       <span className="font-bold text-navy">{label}</span>
@@ -542,7 +542,7 @@ function MatchCard({ match: m, rank, mode, checked, onToggle }: { match: Preview
       <span className="flex flex-wrap items-center gap-2">
         {rank === 0 && (
           <span className="rounded-full bg-teal px-2.5 py-0.5 text-[0.7rem] font-extrabold uppercase tracking-wider text-navy-900">
-            {m.chosenByPatient ? "Your pick" : "Best match"}
+            {m.chosenByPatient ? "Your pick" : "Closest fit"}
           </span>
         )}
         {m.isSampleData && (
@@ -556,7 +556,7 @@ function MatchCard({ match: m, rank, mode, checked, onToggle }: { match: Preview
       <span className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-ink">
         {m.reasons.map((r, i) => (
           <span key={r} className="inline-flex items-center gap-1.5">
-            {i === 0 ? <Navigation className="size-3.5 text-brand" aria-hidden="true" /> : <Check className="size-3.5 text-teal" aria-hidden="true" />}
+            {i === 0 ? <Navigation className="size-3.5 text-brand-600" aria-hidden="true" /> : <Check className="size-3.5 text-teal" aria-hidden="true" />}
             {r}
           </span>
         ))}
@@ -568,7 +568,7 @@ function MatchCard({ match: m, rank, mode, checked, onToggle }: { match: Preview
     return (
       <div className="rounded-2xl border-2 border-line p-5">
         {body}
-        <Link href={`/dentists/${m.practiceSlug}`} target="_blank" className="mt-3 inline-block text-sm font-bold text-brand hover:underline">
+        <Link href={`/dentists/${m.practiceSlug}`} target="_blank" className="mt-3 inline-block text-sm font-bold text-brand-600 hover:underline">
           View profile
         </Link>
       </div>

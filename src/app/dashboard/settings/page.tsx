@@ -42,7 +42,7 @@ export default async function SettingsPage() {
         <p className="text-sm">
           Status: <strong className="text-navy">{ctx.user.twoStepEnabled ? "On" : "Off"}</strong>
         </p>
-        <Link href="/account/security" className="mt-3 inline-block font-bold text-brand hover:underline">
+        <Link href="/account/security" className="mt-3 inline-block font-bold text-brand-600 hover:underline">
           {ctx.user.twoStepEnabled ? "Manage two-step sign-in" : "Set up two-step sign-in"}
         </Link>
       </Panel>

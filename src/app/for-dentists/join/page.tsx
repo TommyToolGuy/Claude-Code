@@ -16,11 +16,11 @@ export default async function JoinPage() {
   return (
     <div className="bg-sky py-14 md:py-20">
       <Container className="max-w-3xl">
-        <p className="text-sm font-bold uppercase tracking-[0.16em] text-brand">For dental practices</p>
+        <p className="text-sm font-bold uppercase tracking-[0.16em] text-brand-600">For dental practices</p>
         <h1 className="mt-3 text-4xl font-extrabold md:text-5xl">Register your practice</h1>
         <p className="mt-4 text-lg text-ink-muted">
           It&apos;s free to register. We&apos;ll verify your license, then your practice can go live. Already registered?{" "}
-          <Link href="/login" className="font-bold text-brand hover:underline">
+          <Link href="/login" className="font-bold text-brand-600 hover:underline">
             Sign in
           </Link>
           .

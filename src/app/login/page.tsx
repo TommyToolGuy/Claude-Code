@@ -27,7 +27,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
     <div className="bg-sky py-16 md:py-24">
       <Container className="max-w-lg">
         <Card className="p-7 sm:p-10">
-          <span className="grid size-12 place-items-center rounded-2xl bg-brand-100 text-brand">
+          <span className="grid size-12 place-items-center rounded-2xl bg-brand-100 text-brand-600">
             <LockKeyhole className="size-6" aria-hidden />
           </span>
           <h1 className="mt-5 text-3xl font-extrabold">Practice sign in</h1>
@@ -43,12 +43,12 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           <div className="mt-7 space-y-2 border-t border-line pt-6 text-sm text-ink-muted">
             <p>
               New practice?{" "}
-              <Link href="/for-dentists/join" className="font-bold text-brand hover:underline">
+              <Link href="/for-dentists/join" className="font-bold text-brand-600 hover:underline">
                 Register your practice
               </Link>
             </p>
             <p>
-              <Link href="/login/forgot" className="font-bold text-brand hover:underline">
+              <Link href="/login/forgot" className="font-bold text-brand-600 hover:underline">
                 Forgot your password?
               </Link>
             </p>

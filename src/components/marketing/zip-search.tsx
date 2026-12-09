@@ -54,7 +54,7 @@ export function ZipSearch({
         <label htmlFor={inputId} className="sr-only">
           Your ZIP code
         </label>
-        <MapPin className={cn("ml-3 shrink-0 text-brand", large ? "size-6" : "size-5")} aria-hidden="true" />
+        <MapPin className={cn("ml-3 shrink-0 text-brand-600", large ? "size-6" : "size-5")} aria-hidden="true" />
         <input
           id={inputId}
           name="zip"

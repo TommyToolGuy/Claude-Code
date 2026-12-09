@@ -20,8 +20,9 @@
   --color-ink-muted: #5a6573;
   --color-line: #d9e4ee;
   --color-teal: #35afa0;
-  --color-teal-700: #1f7d72;
+  --color-teal-700: #1a6e64;
   --color-teal-100: #d7f0ec;
+  --color-teal-300: #5ec8ba; /* teal text on navy backgrounds (contrast 5.7:1) */
   --color-danger: #b42318;
   --color-warning-bg: #fff6e5;
   --color-warning: #8a5a00;

@@ -95,7 +95,7 @@ function RequestView({ r, token }: { r: PatientRequest; token: string }) {
 
       <Card className="p-6 md:p-8">
         <h2 className="flex items-center gap-2 text-xl font-extrabold">
-          <ShieldCheck className="size-5 text-brand" aria-hidden="true" /> Who has your information
+          <ShieldCheck className="size-5 text-brand-600" aria-hidden="true" /> Who has your information
         </h2>
         {r.shared.length === 0 ? (
           <p className="mt-3 text-ink-muted">No practice has received your details.</p>
@@ -110,7 +110,7 @@ function RequestView({ r, token }: { r: PatientRequest; token: string }) {
                     {m.status === "ACCEPTED" ? (
                       <CircleCheckBig className="size-4 text-teal" aria-hidden="true" />
                     ) : m.status === "OFFERED" ? (
-                      <Clock className="size-4 text-brand" aria-hidden="true" />
+                      <Clock className="size-4 text-brand-600" aria-hidden="true" />
                     ) : (
                       <XCircle className="size-4 text-ink-muted" aria-hidden="true" />
                     )}
@@ -163,7 +163,7 @@ function RequestView({ r, token }: { r: PatientRequest; token: string }) {
       <p className="flex items-start justify-center gap-2 text-center text-sm text-ink-muted">
         <Lock className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
         Keep this link private. Anyone with it can see this page. Other requests?{" "}
-        <Link href="/privacy/request" className="font-semibold text-brand underline">
+        <Link href="/privacy/request" className="font-semibold text-brand-600 underline">
           Make a privacy request
         </Link>
       </p>
@@ -185,7 +185,7 @@ function PracticeHeading({ m }: { m: PatientRequest["matches"][number] }) {
         </Link>
       </h3>
       <p className="mt-1 flex items-start gap-2 text-sm text-ink-muted">
-        <MapPin className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden="true" />
+        <MapPin className="mt-0.5 size-4 shrink-0 text-brand-600" aria-hidden="true" />
         {m.location.addressLine1}
         {m.location.addressLine2 ? `, ${m.location.addressLine2}` : ""}, {m.location.city}, {m.location.state} {m.location.zip}
         {m.distanceMiles != null && ` · ${m.distanceMiles} mi`}

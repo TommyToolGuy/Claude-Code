@@ -26,14 +26,14 @@ function DayRow({ day, label, ranges }: { day: string; label: string; ranges?: [
   const close = ranges?.at(-1)?.[1] ?? (day === "sat" || day === "sun" ? "" : "17:00");
   const closed = ranges ? ranges.length === 0 : day === "sat" || day === "sun";
   return (
-    <div className="grid grid-cols-[90px_1fr] items-center gap-3 py-2 sm:grid-cols-[110px_1fr_auto]">
+    <div className="grid grid-cols-1 items-center gap-x-3 gap-y-2 py-2 sm:grid-cols-[110px_minmax(0,1fr)_auto]">
       <span className="font-semibold text-navy">{label}</span>
-      <div className="flex items-center gap-2">
-        <input aria-label={`${label} opens`} type="time" name={`hours.${day}.open`} defaultValue={open} className="h-10 rounded-lg border border-line px-2" />
+      <div className="flex min-w-0 items-center gap-2">
+        <input aria-label={`${label} opens`} type="time" name={`hours.${day}.open`} defaultValue={open} className="h-10 min-w-0 flex-1 rounded-lg border border-line px-1.5 text-sm sm:flex-none sm:px-2 sm:text-base" />
         <span className="text-ink-muted">to</span>
-        <input aria-label={`${label} closes`} type="time" name={`hours.${day}.close`} defaultValue={close} className="h-10 rounded-lg border border-line px-2" />
+        <input aria-label={`${label} closes`} type="time" name={`hours.${day}.close`} defaultValue={close} className="h-10 min-w-0 flex-1 rounded-lg border border-line px-1.5 text-sm sm:flex-none sm:px-2 sm:text-base" />
       </div>
-      <label className="col-start-2 flex items-center gap-2 text-sm sm:col-start-auto">
+      <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" name={`hours.${day}.closed`} defaultChecked={closed} className="size-4 accent-brand" /> Closed
       </label>
       {error && <p className="col-span-full text-sm font-semibold text-danger">{error}</p>}

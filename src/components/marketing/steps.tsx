@@ -29,7 +29,7 @@ export function Steps({ detailed = false, className }: { detailed?: boolean; cla
       <div className="absolute top-10 right-[16%] left-[16%] hidden h-0.5 bg-[repeating-linear-gradient(90deg,var(--color-brand-100)_0_10px,transparent_10px_18px)] md:block" aria-hidden="true" />
       {steps.map((step, i) => (
         <li key={step.title} className="relative flex flex-col items-center text-center">
-          <div className="relative grid size-20 place-items-center rounded-3xl bg-white text-brand shadow-card ring-1 ring-line">
+          <div className="relative grid size-20 place-items-center rounded-3xl bg-white text-brand-600 shadow-card ring-1 ring-line">
             <step.icon className="size-9" strokeWidth={1.75} aria-hidden="true" />
             <span className="absolute -top-2 -right-2 grid size-8 place-items-center rounded-full bg-teal text-sm font-extrabold text-navy-900 ring-4 ring-white">
               {i + 1}

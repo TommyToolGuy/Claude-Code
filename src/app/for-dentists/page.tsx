@@ -41,7 +41,7 @@ export default async function ForDentistsPage() {
       <section className="bg-navy py-20 text-white md:py-28">
         <Container className="grid items-center gap-12 lg:grid-cols-[1.2fr_1fr]">
           <div>
-            <p className="text-sm font-bold uppercase tracking-[0.16em] text-teal">For dental practices</p>
+            <p className="text-sm font-bold uppercase tracking-[0.16em] text-teal-300">For dental practices</p>
             <h1 className="mt-4 text-4xl leading-[1.08] font-extrabold text-white md:text-6xl">Meet patients in your neighborhood who are looking for you</h1>
             <p className="mt-6 max-w-xl text-lg leading-relaxed text-white/80">
               Join a network of Las Vegas and Henderson practices. One flat monthly membership, with no per-patient or per-referral fees.
@@ -60,7 +60,7 @@ export default async function ForDentistsPage() {
             </div>
           </div>
           <Card className="space-y-4 p-7 text-ink">
-            <p className="text-sm font-bold uppercase tracking-wider text-brand">How we&apos;re paid</p>
+            <p className="text-sm font-bold uppercase tracking-wider text-brand-600">How we&apos;re paid</p>
             <p className="text-lg font-bold text-navy">{siteConfig.paidDisclosure}</p>
             <p className="text-sm text-ink-muted">Referral or success fees are not offered. Online billing opens soon; registering is free.</p>
           </Card>
@@ -72,7 +72,7 @@ export default async function ForDentistsPage() {
         <div className="mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {benefits.map((b) => (
             <Card key={b.title} className="p-6">
-              <span className="grid size-12 place-items-center rounded-2xl bg-brand-100 text-brand">
+              <span className="grid size-12 place-items-center rounded-2xl bg-brand-100 text-brand-600">
                 <b.icon className="size-6" aria-hidden />
               </span>
               <h3 className="mt-5 text-lg font-extrabold">{b.title}</h3>
@@ -139,7 +139,7 @@ export default async function ForDentistsPage() {
           <ul className="space-y-4">
             {verification.map((v) => (
               <li key={v} className="flex gap-3 rounded-2xl bg-white p-5 shadow-card">
-                <ClipboardCheck className="mt-0.5 size-5 shrink-0 text-brand" aria-hidden /> {v}
+                <ClipboardCheck className="mt-0.5 size-5 shrink-0 text-brand-600" aria-hidden /> {v}
               </li>
             ))}
           </ul>

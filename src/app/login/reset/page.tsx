@@ -13,7 +13,7 @@ export default async function ResetPage({ searchParams }: PageProps<"/login/rese
   if (typeof token !== "string") {
     return (
       <AuthCard icon={KeyRound} title="Link not valid" description="This reset link is incomplete. Please ask for a new one.">
-        <Link href="/login/forgot" className="mt-6 inline-block font-bold text-brand hover:underline">
+        <Link href="/login/forgot" className="mt-6 inline-block font-bold text-brand-600 hover:underline">
           Get a new link
         </Link>
       </AuthCard>

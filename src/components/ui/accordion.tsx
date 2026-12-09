@@ -22,13 +22,13 @@ export function AccordionTrigger({ className, children, ...props }: React.Compon
     <AccordionPrimitive.Header className="flex">
       <AccordionPrimitive.Trigger
         className={cn(
-          "group flex flex-1 cursor-pointer items-center justify-between gap-4 rounded-2xl px-6 py-5 text-left text-base font-bold text-navy transition-colors hover:text-brand md:text-lg",
+          "group flex flex-1 cursor-pointer items-center justify-between gap-4 rounded-2xl px-6 py-5 text-left text-base font-bold text-navy transition-colors hover:text-brand-600 md:text-lg",
           className,
         )}
         {...props}
       >
         {children}
-        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-sky text-brand transition-transform duration-300 group-data-[state=open]:rotate-180">
+        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-sky text-brand-600 transition-transform duration-300 group-data-[state=open]:rotate-180">
           <ChevronDown className="size-4" aria-hidden="true" />
         </span>
       </AccordionPrimitive.Trigger>

@@ -114,8 +114,8 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
 
   return (
     <div className="bg-sky-50 py-8 md:py-12">
-      <Container className="grid gap-8 lg:grid-cols-[250px_1fr]">
-        <aside className="lg:sticky lg:top-24 lg:self-start">
+      <Container className="grid grid-cols-1 gap-8 lg:grid-cols-[250px_minmax(0,1fr)]">
+        <aside className="min-w-0 lg:sticky lg:top-24 lg:self-start">
           <div className="mb-4 hidden lg:block">
             <p className="text-xs font-bold uppercase tracking-wider text-ink-muted">Practice</p>
             <p className="mt-1 font-extrabold text-navy">{summary.practiceName}</p>

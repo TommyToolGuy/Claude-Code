@@ -39,7 +39,7 @@ export function Photo({
       <div className="absolute -top-16 -right-10 size-64 rounded-full bg-brand/15 blur-2xl" aria-hidden="true" />
       <div className="absolute -bottom-20 -left-10 size-72 rounded-full bg-teal/20 blur-2xl" aria-hidden="true" />
       <div className="@container absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 text-center @[14rem]:gap-3 @[14rem]:p-8">
-        <span className="grid size-10 place-items-center rounded-full bg-white/70 text-brand shadow-card backdrop-blur-sm @[14rem]:size-16">
+        <span className="grid size-10 place-items-center rounded-full bg-white/70 text-brand-600 shadow-card backdrop-blur-sm @[14rem]:size-16">
           <Camera className="size-5 @[14rem]:size-7" strokeWidth={1.75} aria-hidden="true" />
         </span>
         <span className="hidden text-xs font-bold uppercase tracking-[0.14em] text-navy/60 @[14rem]:block">Photo placeholder</span>

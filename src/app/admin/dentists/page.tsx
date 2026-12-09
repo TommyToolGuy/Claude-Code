@@ -32,7 +32,7 @@ export default async function PracticesPage({ searchParams }: PageProps<"/admin/
         {rows.map((d) => (
           <tr key={d.id} className="hover:bg-sky-50">
             <td className="px-4 py-3">
-              <Link href={`/admin/dentists/${d.id}`} className="font-bold text-navy hover:text-brand hover:underline">
+              <Link href={`/admin/dentists/${d.id}`} className="font-bold text-navy hover:text-brand-600 hover:underline">
                 {d.practiceName}
               </Link>
               {d.isSampleData && (

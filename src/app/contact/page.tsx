@@ -27,27 +27,27 @@ export default function ContactPage() {
           <p className="mt-4 text-lg leading-relaxed text-ink-muted">We&apos;re a small Las Vegas team. Send a message or call, and a real person will get back to you.</p>
           <ul className="mt-8 space-y-4 text-ink">
             <li className="flex gap-3">
-              <Phone className="mt-0.5 size-5 shrink-0 text-brand" aria-hidden="true" />
+              <Phone className="mt-0.5 size-5 shrink-0 text-brand-600" aria-hidden="true" />
               <a href={siteConfig.phoneHref} className="font-bold text-navy">
                 {siteConfig.phone}
               </a>
             </li>
             <li className="flex gap-3">
-              <Mail className="mt-0.5 size-5 shrink-0 text-brand" aria-hidden="true" /> {siteConfig.email}
+              <Mail className="mt-0.5 size-5 shrink-0 text-brand-600" aria-hidden="true" /> {siteConfig.email}
             </li>
             <li className="flex gap-3">
-              <Clock className="mt-0.5 size-5 shrink-0 text-brand" aria-hidden="true" /> {siteConfig.hours}
+              <Clock className="mt-0.5 size-5 shrink-0 text-brand-600" aria-hidden="true" /> {siteConfig.hours}
             </li>
             <li className="flex gap-3">
-              <MapPin className="mt-0.5 size-5 shrink-0 text-brand" aria-hidden="true" /> Serving {siteConfig.serviceArea.join(" and ")}, Nevada
+              <MapPin className="mt-0.5 size-5 shrink-0 text-brand-600" aria-hidden="true" /> Serving {siteConfig.serviceArea.join(" and ")}, Nevada
             </li>
           </ul>
           <Card className="mt-8 p-5">
             <p className="flex gap-3 text-sm">
-              <Stethoscope className="mt-0.5 size-5 shrink-0 text-brand" aria-hidden="true" />
+              <Stethoscope className="mt-0.5 size-5 shrink-0 text-brand-600" aria-hidden="true" />
               <span>
                 <strong className="text-navy">Looking for a dentist?</strong> The quickest way is our{" "}
-                <Link href="/find-a-dentist" className="font-semibold text-brand underline">
+                <Link href="/find-a-dentist" className="font-semibold text-brand-600 underline">
                   guided search
                 </Link>
                 . {siteConfig.medicalDisclaimer}
@@ -55,10 +55,10 @@ export default function ContactPage() {
             </p>
           </Card>
           <p className="mt-4 flex gap-3 text-sm text-ink-muted">
-            <ShieldCheck className="mt-0.5 size-5 shrink-0 text-brand" aria-hidden="true" />
+            <ShieldCheck className="mt-0.5 size-5 shrink-0 text-brand-600" aria-hidden="true" />
             <span>
               To see, stop sharing or delete your information, use{" "}
-              <Link href="/privacy/request" className="font-semibold text-brand underline">
+              <Link href="/privacy/request" className="font-semibold text-brand-600 underline">
                 Your Privacy Choices
               </Link>
               .

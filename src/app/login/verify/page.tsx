@@ -20,7 +20,7 @@ export default async function VerifyPage({ searchParams }: PageProps<"/login/ver
         <TextField name="code" label="6-digit code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,7}" maxLength={7} required autoFocus />
       </ActionForm>
       <form action={cancelTwoStepAction} className="mt-6 border-t border-line pt-5 text-sm">
-        <button type="submit" className="font-bold text-brand hover:underline">
+        <button type="submit" className="font-bold text-brand-600 hover:underline">
           Cancel and sign in again
         </button>
         <p className="mt-2 text-ink-muted">Lost your phone? Ask a Smile702 owner to reset your two-step sign-in.</p>

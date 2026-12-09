@@ -19,7 +19,7 @@ export default async function LocationEditPage({ params }: PageProps<"/dashboard
 
   return (
     <>
-      <Link href="/dashboard/locations" className="inline-flex items-center gap-1.5 text-sm font-bold text-brand hover:underline">
+      <Link href="/dashboard/locations" className="inline-flex items-center gap-1.5 text-sm font-bold text-brand-600 hover:underline">
         <ArrowLeft className="size-4" aria-hidden /> All offices
       </Link>
       <PageHeader title={isNew ? "Add an office" : `Edit ${l?.name ?? "office"}`} />

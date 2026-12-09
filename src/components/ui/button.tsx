@@ -15,10 +15,10 @@ const buttonVariants = cva(
           "bg-teal text-navy-900 shadow-[0_8px_20px_-8px_rgb(53_175_160_/_0.8)] hover:bg-[#2c9d8f] hover:-translate-y-0.5 active:translate-y-0",
         navy: "bg-navy text-white hover:bg-navy-700 hover:-translate-y-0.5 active:translate-y-0",
         outline:
-          "border-2 border-brand/25 bg-white text-navy hover:border-brand hover:text-brand",
+          "border-2 border-brand/25 bg-white text-navy hover:border-brand hover:text-brand-600",
         "outline-light": "border-2 border-white/40 text-white hover:border-white hover:bg-white/10",
         ghost: "text-navy hover:bg-sky",
-        link: "rounded-md px-0 text-brand underline-offset-4 hover:underline",
+        link: "rounded-md px-0 text-brand-600 underline-offset-4 hover:underline",
       },
       size: {
         sm: "h-9 px-4 text-sm",

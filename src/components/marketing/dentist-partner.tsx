@@ -17,7 +17,7 @@ export function DentistPartner() {
     <Section aria-labelledby="partner-title">
       <div className="grid grid-cols-1 overflow-hidden rounded-[2rem] bg-navy lg:grid-cols-2">
         <div className="p-8 sm:p-12 lg:p-16">
-          <p className="text-sm font-bold uppercase tracking-[0.16em] text-teal">For dental practices</p>
+          <p className="text-sm font-bold uppercase tracking-[0.16em] text-teal-300">For dental practices</p>
           <h2 id="partner-title" className="mt-3 text-3xl leading-tight font-extrabold text-white md:text-[2.5rem]">
             Grow your practice with patients who are looking for you
           </h2>

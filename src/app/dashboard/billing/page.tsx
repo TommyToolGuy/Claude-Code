@@ -87,7 +87,7 @@ export default async function BillingPage({ searchParams }: PageProps<"/dashboar
                   {isCurrent ? (
                     <Badge variant="teal">Your plan</Badge>
                   ) : p.priceCents === null ? (
-                    <a href={siteConfig.phoneHref} className="text-sm font-bold text-brand hover:underline">
+                    <a href={siteConfig.phoneHref} className="text-sm font-bold text-brand-600 hover:underline">
                       Call us for pricing
                     </a>
                   ) : online && canEdit && !current ? (
@@ -130,7 +130,7 @@ export default async function BillingPage({ searchParams }: PageProps<"/dashboar
                     <td className="py-3 pr-4 capitalize">{i.status}</td>
                     <td className="py-3">
                       {i.hostedInvoiceUrl && (
-                        <a href={i.hostedInvoiceUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-bold text-brand hover:underline">
+                        <a href={i.hostedInvoiceUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-bold text-brand-600 hover:underline">
                           View <ExternalLink className="size-3.5" aria-hidden />
                         </a>
                       )}

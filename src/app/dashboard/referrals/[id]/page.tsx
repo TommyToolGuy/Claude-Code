@@ -41,7 +41,7 @@ export default async function ReferralDetailPage({ params }: PageProps<"/dashboa
 
   return (
     <>
-      <Link href="/dashboard/referrals" className="inline-flex items-center gap-1.5 text-sm font-bold text-brand hover:underline">
+      <Link href="/dashboard/referrals" className="inline-flex items-center gap-1.5 text-sm font-bold text-brand-600 hover:underline">
         <ArrowLeft className="size-4" aria-hidden /> Back to inbox
       </Link>
       <PageHeader title={r.service.name} description={`Request ${r.reference} · received ${formatDateTime(m.offeredAt)}`} actions={<MatchStatusPill status={m.status} outcome={m.outcome} />} />
@@ -71,11 +71,11 @@ export default async function ReferralDetailPage({ params }: PageProps<"/dashboa
                 {m.patient.phone && (
                   <Row label="Phone">
                     <span className="flex flex-wrap gap-4">
-                      <a href={`tel:${m.patient.phone.replace(/\D/g, "")}`} className="inline-flex items-center gap-1.5 text-brand hover:underline">
+                      <a href={`tel:${m.patient.phone.replace(/\D/g, "")}`} className="inline-flex items-center gap-1.5 text-brand-600 hover:underline">
                         <Phone className="size-4" aria-hidden /> {m.patient.phone}
                       </a>
                       {m.patient.preferredContact === "sms" && (
-                        <a href={`sms:${m.patient.phone.replace(/\D/g, "")}`} className="inline-flex items-center gap-1.5 text-brand hover:underline">
+                        <a href={`sms:${m.patient.phone.replace(/\D/g, "")}`} className="inline-flex items-center gap-1.5 text-brand-600 hover:underline">
                           <MessageSquare className="size-4" aria-hidden /> Text
                         </a>
                       )}
@@ -84,7 +84,7 @@ export default async function ReferralDetailPage({ params }: PageProps<"/dashboa
                 )}
                 {m.patient.email && (
                   <Row label="Email">
-                    <a href={`mailto:${m.patient.email}`} className="inline-flex items-center gap-1.5 text-brand hover:underline">
+                    <a href={`mailto:${m.patient.email}`} className="inline-flex items-center gap-1.5 text-brand-600 hover:underline">
                       <Mail className="size-4" aria-hidden /> {m.patient.email}
                     </a>
                   </Row>

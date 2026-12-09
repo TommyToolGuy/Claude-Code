@@ -56,7 +56,7 @@ export default async function NotificationsPage({ searchParams }: PageProps<"/ad
                 <td className="px-4 py-3">
                   {n.previewText && (
                     <details>
-                      <summary className="cursor-pointer text-sm font-semibold text-brand">Preview</summary>
+                      <summary className="cursor-pointer text-sm font-semibold text-brand-600">Preview</summary>
                       <pre className="mt-2 max-w-md whitespace-pre-wrap rounded-xl bg-sky p-3 text-xs">{n.previewText}</pre>
                     </details>
                   )}

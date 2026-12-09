@@ -20,7 +20,7 @@ export function PracticeMap({ address, label, className }: { address: string; la
         className,
       )}
     >
-      <svg className="absolute inset-0 -z-10 size-full text-brand/10" aria-hidden="true">
+      <svg className="absolute inset-0 -z-10 size-full text-brand-600/10" aria-hidden="true">
         <defs>
           <pattern id="map-grid" width="36" height="36" patternUnits="userSpaceOnUse">
             <path d="M36 0H0V36" fill="none" stroke="currentColor" strokeWidth="1.5" />
@@ -37,7 +37,7 @@ export function PracticeMap({ address, label, className }: { address: string; la
         href={directions}
         target="_blank"
         rel="noopener noreferrer"
-        className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-bold text-brand shadow-card hover:text-navy"
+        className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-bold text-brand-600 shadow-card hover:text-navy"
       >
         <Navigation className="size-4" aria-hidden="true" /> Get directions
         <span className="sr-only">(opens Google Maps in a new tab)</span>

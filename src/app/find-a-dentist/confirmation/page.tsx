@@ -74,7 +74,7 @@ async function Confirmation({ searchParams }: { searchParams: PageProps<"/find-a
                 )}
                 <h2 className="text-xl font-extrabold">{m.dentist.practiceName}</h2>
                 <p className="mt-1 flex items-start gap-2 text-sm text-ink-muted">
-                  <MapPin className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden="true" />
+                  <MapPin className="mt-0.5 size-4 shrink-0 text-brand-600" aria-hidden="true" />
                   {m.location.addressLine1}
                   {m.location.addressLine2 ? `, ${m.location.addressLine2}` : ""}, {m.location.city}, {m.location.state} {m.location.zip}
                   {m.distanceMiles != null && ` · ${m.distanceMiles} mi`}
@@ -101,9 +101,9 @@ async function Confirmation({ searchParams }: { searchParams: PageProps<"/find-a
         <Card className="mt-8 p-6">
           <h2 className="text-lg font-extrabold">What happens next</h2>
           <ol className="mt-4 space-y-3 text-ink">
-            <li className="flex gap-3"><Clock className="mt-0.5 size-5 shrink-0 text-brand" aria-hidden="true" /> The practice reviews your request, usually within one business day.</li>
-            <li className="flex gap-3"><Phone className="mt-0.5 size-5 shrink-0 text-brand" aria-hidden="true" /> They contact you the way you asked to set up a time.</li>
-            <li className="flex gap-3"><CircleCheckBig className="mt-0.5 size-5 shrink-0 text-brand" aria-hidden="true" /> If it isn&apos;t the right fit, call us and we&apos;ll help you find another option.</li>
+            <li className="flex gap-3"><Clock className="mt-0.5 size-5 shrink-0 text-brand-600" aria-hidden="true" /> The practice reviews your request, usually within one business day.</li>
+            <li className="flex gap-3"><Phone className="mt-0.5 size-5 shrink-0 text-brand-600" aria-hidden="true" /> They contact you the way you asked to set up a time.</li>
+            <li className="flex gap-3"><CircleCheckBig className="mt-0.5 size-5 shrink-0 text-brand-600" aria-hidden="true" /> If it isn&apos;t the right fit, call us and we&apos;ll help you find another option.</li>
           </ol>
           {referral.urgency === "EMERGENCY" && (
             <p className="mt-5 flex gap-2 rounded-2xl bg-warning-bg p-4 text-sm font-semibold text-warning">

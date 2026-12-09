@@ -29,7 +29,7 @@ export default async function ReferralsAdminPage({ searchParams }: PageProps<"/a
         {rows.map((r) => (
           <tr key={r.id} className="hover:bg-sky-50">
             <td className="px-4 py-3 whitespace-nowrap">
-              <Link href={`/admin/referrals/${r.id}`} className="font-bold text-navy hover:text-brand hover:underline">
+              <Link href={`/admin/referrals/${r.id}`} className="font-bold text-navy hover:text-brand-600 hover:underline">
                 {r.reference}
               </Link>
               {r.source === "sample" && <span className="ml-1 text-xs text-warning">sample</span>}

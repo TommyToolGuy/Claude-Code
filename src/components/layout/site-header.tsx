@@ -39,7 +39,7 @@ export function SiteHeader() {
         </nav>
 
         <div className="hidden items-center gap-3 lg:flex">
-          <Link href="/for-dentists" className="rounded-full px-3 py-2 text-[0.95rem] font-bold text-brand hover:text-navy">
+          <Link href="/for-dentists" className="rounded-full px-3 py-2 text-[0.95rem] font-bold text-brand-600 hover:text-navy">
             For Dentists
           </Link>
           <Button asChild>

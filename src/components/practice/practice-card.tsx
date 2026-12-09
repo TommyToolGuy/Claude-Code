@@ -32,21 +32,21 @@ export function PracticeCard({ result, zip }: { result: Result; zip: string }) {
               <VerificationBadge status={practice.verificationStatus} />
             </div>
             <h3 className="text-xl font-extrabold">
-              <Link href={profileHref} className="hover:text-brand focus-visible:text-brand">
+              <Link href={profileHref} className="hover:text-brand-600 focus-visible:text-brand-600">
                 {practice.practiceName}
               </Link>
             </h3>
             {location.name && <p className="text-sm font-semibold text-ink-muted">{location.name}</p>}
           </div>
           <p className="inline-flex items-center gap-1.5 rounded-full bg-sky px-3 py-1.5 text-sm font-bold text-navy">
-            <Navigation className="size-4 text-brand" aria-hidden="true" />
+            <Navigation className="size-4 text-brand-600" aria-hidden="true" />
             {distanceMiles} mi<span className="sr-only"> from ZIP {zip}</span>
           </p>
         </div>
 
         <ul className="grid grid-cols-1 gap-2 text-sm text-ink sm:grid-cols-2">
           <li className="flex items-start gap-2">
-            <MapPin className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden="true" />
+            <MapPin className="mt-0.5 size-4 shrink-0 text-brand-600" aria-hidden="true" />
             <span>
               {location.addressLine1}
               {location.addressLine2 ? `, ${location.addressLine2}` : ""}, {location.city}, {location.state} {location.zip}
@@ -54,18 +54,18 @@ export function PracticeCard({ result, zip }: { result: Result; zip: string }) {
           </li>
           {location.phone && telHref && (
             <li className="flex items-center gap-2">
-              <Phone className="size-4 shrink-0 text-brand" aria-hidden="true" />
+              <Phone className="size-4 shrink-0 text-brand-600" aria-hidden="true" />
               <a href={telHref} className="font-semibold text-navy hover:underline">
                 {location.phone}
               </a>
             </li>
           )}
           <li className="flex items-start gap-2">
-            <Clock className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden="true" />
+            <Clock className="mt-0.5 size-4 shrink-0 text-brand-600" aria-hidden="true" />
             <span>{hours ?? <span className="text-ink-muted">Hours not provided yet</span>}</span>
           </li>
           <li className="flex items-start gap-2">
-            <ShieldCheck className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden="true" />
+            <ShieldCheck className="mt-0.5 size-4 shrink-0 text-brand-600" aria-hidden="true" />
             <span>
               {plans.length === 0 ? (
                 <span className="text-ink-muted">Insurance not listed yet</span>
@@ -85,7 +85,7 @@ export function PracticeCard({ result, zip }: { result: Result; zip: string }) {
             const Icon = getServiceIcon(service.slug);
             return (
               <li key={service.slug} className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1 text-xs font-semibold text-navy">
-                <Icon className="size-3.5 text-brand" aria-hidden="true" /> {service.name}
+                <Icon className="size-3.5 text-brand-600" aria-hidden="true" /> {service.name}
               </li>
             );
           })}

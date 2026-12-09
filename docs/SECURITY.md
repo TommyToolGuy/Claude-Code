@@ -41,7 +41,7 @@ Because it's cheap insurance, the build still uses vendors that offer BAAs (Neon
 4. Turn on database backups with point-in-time restore (Neon does this by default) and test a restore once.
 5. In Cloudflare: "Always Use HTTPS", the WAF managed rules, and a rate-limiting rule on `/login` and `/find-a-dentist` (see DEPLOY-CLOUDFLARE.md).
 6. Give each staff member their own account with the smallest role that works. Remove accounts the day someone leaves.
-7. Run a security review / penetration test before taking real patient requests (Phase 7 prepares for this).
+7. Run an independent security review / penetration test before taking real patient requests. The automated permission tests (`tests/e2e/permissions.mjs`) are a starting point, not a substitute. See `docs/LAUNCH-CHECKLIST.md`.
 
 ## Incident response
 

@@ -86,7 +86,7 @@ async function PrivacyRequests() {
               <dd>
                 {r.reference ?? "—"}
                 {refId && (
-                  <Link href={`/admin/referrals/${refId}`} className="ml-2 font-semibold text-brand underline">
+                  <Link href={`/admin/referrals/${refId}`} className="ml-2 font-semibold text-brand-600 underline">
                     Open request
                   </Link>
                 )}
@@ -134,7 +134,7 @@ async function Messages() {
       {rows.map((m) => (
         <Panel key={m.id} title={`${m.name} · ${enumLabel(m.topic.toUpperCase())}`}>
           <p className="text-sm text-ink-muted">
-            {formatDateTime(m.createdAt)} · <a href={`mailto:${m.email}`} className="font-semibold text-brand underline">{m.email}</a>
+            {formatDateTime(m.createdAt)} · <a href={`mailto:${m.email}`} className="font-semibold text-brand-600 underline">{m.email}</a>
             {m.phone && ` · ${m.phone}`}
           </p>
           <p className="mt-3 whitespace-pre-wrap">{m.message}</p>

@@ -95,7 +95,7 @@ export default function HowItWorksPage() {
           <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {problems.map((p) => (
               <li key={p.title} className="rounded-card border border-line bg-sky-50 p-6">
-                <p.icon className="size-7 text-brand" strokeWidth={1.75} aria-hidden="true" />
+                <p.icon className="size-7 text-brand-600" strokeWidth={1.75} aria-hidden="true" />
                 <h3 className="mt-4 text-lg font-extrabold">{p.title}</h3>
                 <p className="mt-2 leading-relaxed text-ink-muted">{p.body}</p>
               </li>
@@ -107,7 +107,7 @@ export default function HowItWorksPage() {
       {/* The solution */}
       <Section tone="sky" aria-labelledby="solution-title">
         <div className="mx-auto max-w-4xl text-center">
-          <p className="text-sm font-bold uppercase tracking-[0.16em] text-brand">Our solution</p>
+          <p className="text-sm font-bold uppercase tracking-[0.16em] text-brand-600">Our solution</p>
           <h2 id="solution-title" className="mt-3 text-3xl leading-tight font-extrabold md:text-[2.75rem]">
             One short request. One well-matched local practice.
           </h2>
@@ -168,7 +168,7 @@ export default function HowItWorksPage() {
             />
             <div className="mt-8 rounded-card border border-line bg-sky-50 p-6">
               <div className="flex items-center gap-2 font-bold text-navy">
-                <ScrollText className="size-5 text-brand" aria-hidden="true" /> How we&apos;re paid
+                <ScrollText className="size-5 text-brand-600" aria-hidden="true" /> How we&apos;re paid
               </div>
               <p className="mt-2 text-sm leading-relaxed text-ink-muted">{siteConfig.paidDisclosure}</p>
             </div>

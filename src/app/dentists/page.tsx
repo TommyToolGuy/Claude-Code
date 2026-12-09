@@ -38,7 +38,7 @@ export default function DentistsPage({ searchParams }: PageProps<"/dentists">) {
             <SearchArea searchParams={searchParams} part="results" />
           </Suspense>
           <p className="mt-12 flex items-start gap-2 rounded-2xl bg-sky-50 p-5 text-sm leading-relaxed text-ink-muted ring-1 ring-line">
-            <Info className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden="true" />
+            <Info className="mt-0.5 size-4 shrink-0 text-brand-600" aria-hidden="true" />
             <span>
               <strong className="text-navy">About these results:</strong> {siteConfig.paidDisclosure} Distances are estimated from ZIP code
               centers. Insurance and hours come from each practice; please confirm your coverage with the office before your visit.
@@ -139,7 +139,7 @@ async function SearchArea({ searchParams, part }: { searchParams: PageProps<"/de
 function EmptyState({ icon, title, body, action, className }: { icon: React.ReactNode; title: string; body: string; action?: React.ReactNode; className?: string }) {
   return (
     <div className={`flex flex-col items-center rounded-card border border-dashed border-line bg-sky-50 px-6 py-14 text-center ${className ?? ""}`}>
-      <span className="grid size-16 place-items-center rounded-2xl bg-white text-brand shadow-card">{icon}</span>
+      <span className="grid size-16 place-items-center rounded-2xl bg-white text-brand-600 shadow-card">{icon}</span>
       <h2 className="mt-5 text-2xl font-extrabold">{title}</h2>
       <p className="mt-2 max-w-md text-ink-muted">{body}</p>
       {action && <div className="mt-6">{action}</div>}

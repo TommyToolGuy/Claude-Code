@@ -34,7 +34,7 @@ export function SearchForm({
             ZIP code
           </label>
           <div className="relative">
-            <MapPin className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-brand" aria-hidden="true" />
+            <MapPin className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-brand-600" aria-hidden="true" />
             <input
               id="zip"
               name="zip"

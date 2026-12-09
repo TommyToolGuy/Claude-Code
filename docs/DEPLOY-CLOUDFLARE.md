@@ -15,12 +15,15 @@ The site runs on **Cloudflare Workers** (using the OpenNext adapter). The databa
 1. **Create the database.** In Neon or Supabase, create a project in a US West region (closest to Las Vegas). Copy the PostgreSQL connection string. It looks like `postgresql://user:password@host/dbname?sslmode=require`.
    - Supabase: use the "Direct connection" or "Session pooler" string, not the "Transaction pooler" one.
 
-2. **Create the tables and load sample data.** In this folder run (paste your string in place of `...`):
+2. **Create the tables, the reference data and your owner account.** In this folder run (paste your string in place of `...`):
    ```
    DATABASE_URL="postgresql://..." npm run db:deploy
-   DATABASE_URL="postgresql://..." SEED_ADMIN_PASSWORD="choose-a-strong-one" SEED_DENTIST_PASSWORD="another-strong-one" npm run db:seed
+   DATABASE_URL="postgresql://..." npm run db:seed:prod
+   DATABASE_URL="postgresql://..." npm run admin:create-owner
    ```
-   The two passwords are for the sample admin and dentist sign-ins. Without them those accounts are created but can't sign in.
+   - `db:seed:prod` loads only reference data: services, insurance plan names, Las Vegas and Henderson ZIP codes, membership plans and matching rules. No sample practices and no sample sign-ins. It's safe to run again; it never undoes changes made in the admin dashboard.
+   - `admin:create-owner` asks for your email, name and a temporary password, and creates the first Owner admin. You set up two-step sign-in the first time you sign in. Add the rest of the team from Admin → Admin team.
+   - **Private staging/demo site only:** to load the fictional sample practices on a hosted database, run `SEED_SAMPLE_DATA=1 SEED_ADMIN_PASSWORD="..." SEED_DENTIST_PASSWORD="..." npm run db:seed` instead. Never do this on the live database.
 
 3. **Log in to Cloudflare from your computer:**
    ```

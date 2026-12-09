@@ -44,7 +44,7 @@ export default async function LegalPage({ params }: PageProps<"/legal/[slug]">) 
         {slug === "privacy" && (
           <p className="mt-6 rounded-2xl bg-sky p-4 text-sm">
             Want to see, stop sharing or delete your information?{" "}
-            <Link href="/privacy/request" className="font-semibold text-brand underline">
+            <Link href="/privacy/request" className="font-semibold text-brand-600 underline">
               Make a privacy request
             </Link>
             .

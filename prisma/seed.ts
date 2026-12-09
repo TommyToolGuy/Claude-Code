@@ -324,6 +324,17 @@ function jitter(seed: string, scale = 0.012) {
 }
 
 async function main() {
+  // Two modes:
+  // - Reference data only (services, insurance plan names, ZIP codes, membership plans,
+  //   matching rules). Used for production: SEED_MODE=reference (npm run db:seed:prod).
+  //   It is also the default for any database that isn't on this computer, unless
+  //   SEED_SAMPLE_DATA=1 is set (e.g. a private staging demo).
+  // - Reference data plus fictional sample practices, sample sign-ins and sample
+  //   referrals. The default for a database on this computer.
+  const localDb = /@(localhost|127\.0\.0\.1)[:/]/.test(process.env.DATABASE_URL ?? "");
+  const referenceOnly = process.env.SEED_MODE === "reference" || (!localDb && process.env.SEED_SAMPLE_DATA !== "1");
+  if (referenceOnly) console.log("Reference data only (no sample practices or sign-ins).");
+
   console.log("Seeding services…");
   for (const [i, s] of serviceCatalog.entries()) {
     await db.service.upsert({
@@ -337,7 +348,8 @@ async function main() {
   for (const p of insurancePlans) {
     await db.insurancePlan.upsert({
       where: { slug: p.slug },
-      update: { carrier: p.carrier, name: p.name, planType: p.planType, isActive: p.isActive ?? true },
+      // In reference mode an existing plan is left alone, so an admin's on/off choice isn't undone.
+      update: referenceOnly ? {} : { carrier: p.carrier, name: p.name, planType: p.planType, isActive: p.isActive ?? true },
       create: { ...p, isActive: p.isActive ?? true },
     });
   }
@@ -360,7 +372,8 @@ async function main() {
 
   console.log("Seeding subscription plans (test prices; Stripe not connected)…");
   for (const p of subscriptionPlans) {
-    await db.subscriptionPlan.upsert({ where: { code: p.code }, update: p, create: p });
+    // In reference mode, prices an admin has changed are kept.
+    await db.subscriptionPlan.upsert({ where: { code: p.code }, update: referenceOnly ? {} : p, create: p });
   }
 
   console.log("Seeding matching rules…");
@@ -380,7 +393,11 @@ async function main() {
   // Sign-in accounts. Default passwords are used ONLY against a database on this
   // computer. For a hosted database, set SEED_ADMIN_PASSWORD / SEED_DENTIST_PASSWORD,
   // otherwise the accounts are created without a password (they can't sign in).
-  const localDb = /@(localhost|127\.0\.0\.1)[:/]/.test(process.env.DATABASE_URL ?? "");
+  if (referenceOnly) {
+    console.log("Done. Create the first owner admin with: npm run admin:create-owner");
+    return;
+  }
+
   const adminPassword = process.env.SEED_ADMIN_PASSWORD ?? (localDb ? "Smile702-admin-dev!" : null);
   const dentistPassword = process.env.SEED_DENTIST_PASSWORD ?? (localDb ? "Smile702-dentist-dev!" : null);
   // Local development only: clear rate-limit counters so repeated test runs start fresh.
@@ -414,6 +431,7 @@ async function main() {
   console.log("Seeding fictional admin user…");
   await upsertLogin("admin@example.com", "ADMIN", "Sample", "Admin", adminPassword, "OWNER");
   await upsertLogin("analyst@example.com", "ADMIN", "Sample", "Analyst", adminPassword, "ANALYST");
+  await upsertLogin("operations@example.com", "ADMIN", "Sample", "Operations", adminPassword, "OPERATIONS");
 
   console.log("Seeding fictional sample practices…");
   const services = new Map((await db.service.findMany()).map((s) => [s.slug, s.id]));
@@ -601,6 +619,7 @@ async function main() {
     console.log("\n  Local sign-ins (development only):");
     console.log("    admin@example.com    / Smile702-admin-dev!     (owner: full access)");
     console.log("    analyst@example.com  / Smile702-admin-dev!     (analyst: reports only, no patient details)");
+    console.log("    operations@example.com / Smile702-admin-dev!   (operations: practices, referrals, privacy requests)");
     console.log("    dentist@example.com  / Smile702-dentist-dev!   (Juniper Ridge Family Dental)");
     console.log("    pending@example.com  / Smile702-dentist-dev!   (Centennial Hills, waiting for review)\n");
   } else if (!adminPassword || !dentistPassword) {

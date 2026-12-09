@@ -72,11 +72,11 @@ async function AuditTable({ tab, action, page }: { tab: "access" | "audit"; acti
             <td className="px-4 py-3 font-semibold text-navy">{r.action}</td>
             <td className="px-4 py-3 whitespace-nowrap">
               {r.entityType === "referral" && r.entityId ? (
-                <Link href={`/admin/referrals/${r.entityId}`} className="text-brand hover:underline">
+                <Link href={`/admin/referrals/${r.entityId}`} className="text-brand-600 hover:underline">
                   referral
                 </Link>
               ) : r.entityType === "dentist" && r.entityId ? (
-                <Link href={`/admin/dentists/${r.entityId}`} className="text-brand hover:underline">
+                <Link href={`/admin/dentists/${r.entityId}`} className="text-brand-600 hover:underline">
                   practice
                 </Link>
               ) : (
@@ -108,7 +108,7 @@ async function ConsentTable({ type, page }: { type?: string; page: number }) {
             <td className="px-4 py-3">{c.dentist?.practiceName ?? "—"}</td>
             <td className="px-4 py-3 whitespace-nowrap">
               {c.referral ? (
-                <Link href={`/admin/referrals/${c.referral.id}`} className="text-brand hover:underline">
+                <Link href={`/admin/referrals/${c.referral.id}`} className="text-brand-600 hover:underline">
                   {c.referral.reference}
                 </Link>
               ) : (

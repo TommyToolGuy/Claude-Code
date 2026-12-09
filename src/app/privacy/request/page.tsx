@@ -48,7 +48,7 @@ export default function PrivacyRequestPage() {
           </ul>
           <p className="mt-6 text-sm text-ink-muted">
             Prefer to call? {siteConfig.phone}. See our{" "}
-            <Link href="/legal/privacy" className="font-semibold text-brand underline">
+            <Link href="/legal/privacy" className="font-semibold text-brand-600 underline">
               Privacy Policy
             </Link>
             .

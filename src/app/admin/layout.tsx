@@ -39,14 +39,14 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
 
   return (
     <div className="bg-sky-50 py-8 md:py-12">
-      <Container className="grid gap-8 lg:grid-cols-[250px_1fr]">
-        <aside className="lg:sticky lg:top-24 lg:self-start">
+      <Container className="grid grid-cols-1 gap-8 lg:grid-cols-[250px_minmax(0,1fr)]">
+        <aside className="min-w-0 lg:sticky lg:top-24 lg:self-start">
           <div className="mb-4 hidden lg:block">
             <p className="text-xs font-bold uppercase tracking-wider text-ink-muted">Admin · {admin.adminRole ? ADMIN_ROLE_LABELS[admin.adminRole].label : ""}</p>
             <p className="mt-1 truncate font-extrabold text-navy">{admin.email}</p>
           </div>
           <PortalNav label="Admin" items={items} />
-          <form action={logoutAction} className="mt-3">
+          <form action={logoutAction} className="mt-3 hidden lg:block">
             <button type="submit" className="flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-ink-muted hover:bg-sky hover:text-navy">
               <LogOut className="size-4.5" aria-hidden /> Sign out
             </button>
