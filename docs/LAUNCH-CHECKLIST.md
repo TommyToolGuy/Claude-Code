@@ -16,7 +16,7 @@ security and privacy review (section 3) is done.**
   - [ ] Whether Smile 702 is a HIPAA business associate of member practices (the site does **not** claim HIPAA compliance).
   - [ ] Nevada consumer health data law (NRS 603A.400–.550) duties: consent wording, the 45-day privacy request deadline, the deletion process.
   - [ ] The Medicaid plan stays inactive until reviewed (anti-kickback question).
-  - [ ] "Featured"/"Sponsored" wording and the paid-placement disclosure on the site.
+  - [ ] "Featured"/"Sponsored" wording and the paid-placement disclosure on the site (home page Featured row, Sponsored box on /dentists, notes in site config, About and For Dentists). Also the price and number of featured spots.
   - [ ] Patient data retention period (currently 24 months, `RETENTION_MONTHS` in `src/app/find-a-dentist/actions.ts` and the cron job).
 - [ ] Signed business associate agreements (BAAs) where the attorney says they're needed: database host (Neon and Supabase each offer a BAA only on certain paid plans; check their current HIPAA pages), AWS (for SES), Twilio.
 - [ ] Real business contact details in `src/config/site.ts` (phone, email, address) replacing the 555 sample number.

@@ -286,6 +286,10 @@ model Dentist {
   // How many new referrals the practice wants per month. Set by the practice
   // (their capacity), never tied to how much they pay.
   monthlyReferralCapacity Int?               @map("monthly_referral_capacity")
+  // Paid "Featured" spot (home page row, "Sponsored" box above search results).
+  // Set by an admin for a flat monthly fee. Never used by matching or search order.
+  featuredSince           DateTime?          @map("featured_since")
+  featuredUntil           DateTime?          @map("featured_until")
   isSampleData            Boolean            @default(false) @map("is_sample_data") // fictional development data
   stripeCustomerId        String?            @unique @map("stripe_customer_id")
   createdAt               DateTime           @default(now()) @map("created_at")
@@ -304,6 +308,7 @@ model Dentist {
   invoices       BillingInvoice[]
 
   @@index([status, verificationStatus])
+  @@index([featuredUntil])
   @@map("dentists")
 }
 

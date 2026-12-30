@@ -20,7 +20,7 @@ const PRINCIPLES = [
   {
     icon: Scale,
     title: "Fair matching",
-    body: "Practices are ranked by distance, the care you need, insurance fit, availability and verified details. Paying more never moves a practice up.",
+    body: "Practices are ranked by distance, the care you need, insurance fit, availability and verified details. Paying more never moves a practice up. Paid Featured spots are shown separately and always labeled.",
   },
   {
     icon: HandCoins,

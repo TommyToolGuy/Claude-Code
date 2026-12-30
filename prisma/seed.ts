@@ -98,6 +98,7 @@ type SamplePractice = {
   hours?: "standard" | "extended" | "saturday" | null;
   providers: { name: string; credentials: string; specialty?: string }[];
   extraLocation?: { name: string; zip: string; street: string };
+  featured?: boolean; // sample paid Featured spot (labeled on the site)
 };
 
 const HOURS = {
@@ -109,6 +110,7 @@ const HOURS = {
 const practices: SamplePractice[] = [
   {
     slug: "juniper-ridge-family-dental",
+    featured: true,
     name: "Juniper Ridge Family Dental",
     zip: "89135",
     street: "1010 Sample Canyon Way, Suite 100",
@@ -179,6 +181,7 @@ const practices: SamplePractice[] = [
   },
   {
     slug: "neon-valley-orthodontics",
+    featured: true,
     name: "Neon Valley Orthodontics",
     zip: "89148",
     street: "5050 Testing Lane",
@@ -195,6 +198,7 @@ const practices: SamplePractice[] = [
   },
   {
     slug: "desert-willow-gum-and-implant-center",
+    featured: true,
     name: "Desert Willow Gum & Implant Center",
     zip: "89123",
     street: "6060 Placeholder Road, Suite 300",
@@ -211,6 +215,7 @@ const practices: SamplePractice[] = [
   },
   {
     slug: "strip-side-urgent-dental",
+    featured: true,
     name: "Stripside Urgent Dental",
     zip: "89109",
     street: "7070 Example Street",
@@ -479,6 +484,8 @@ async function main() {
         offersMembershipPlan: p.membershipPlan ?? null,
         languages: p.languages ?? [],
         monthlyReferralCapacity: 20,
+        featuredSince: p.featured ? now : null,
+        featuredUntil: p.featured ? new Date(now.getTime() + 90 * 86_400_000) : null,
         isSampleData: true,
         providers: {
           create: p.providers.map((pr) => ({

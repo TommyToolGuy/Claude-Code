@@ -12,7 +12,8 @@ import { getPracticeAdmin } from "@/server/admin/data";
 import { getDb } from "@/server/db";
 import { can } from "@/lib/permissions";
 import { formatPrice } from "@/server/plans";
-import { endManualMembershipAction, grantMembershipAction, setPracticeStatusAction, updatePracticeAction } from "../../actions";
+import { endManualMembershipAction, grantMembershipAction, setFeaturedAction, setPracticeStatusAction, updatePracticeAction } from "../../actions";
+import { isFeaturedNow } from "@/server/practices";
 
 export const metadata = { title: "Practice" };
 
@@ -28,6 +29,8 @@ export default async function PracticeAdminPage({ params }: PageProps<"/admin/de
   const plans = canBill ? await db.subscriptionPlan.findMany({ where: { isActive: true }, orderBy: { sortOrder: "asc" } }) : [];
   const activeSub = d.subscriptions.find((s) => ["ACTIVE", "TRIALING", "PAST_DUE"].includes(s.status));
   const s = d.matchStats as Record<string, number>;
+  const featuredNow = isFeaturedNow(d);
+  const canFeature = d.status === "ACTIVE" && d.verificationStatus === "VERIFIED";
 
   return (
     <>
@@ -41,6 +44,7 @@ export default async function PracticeAdminPage({ params }: PageProps<"/admin/de
             <StatusText tone={statusTone(d.status)}>{enumLabel(d.status)}</StatusText>
             <StatusText tone={statusTone(d.verificationStatus)}>{enumLabel(d.verificationStatus)}</StatusText>
             {d.isSampleData && <Badge variant="warning">Fictional sample</Badge>}
+            {featuredNow && <Badge>Featured</Badge>}
             <span>Registered {formatDateTime(d.createdAt)}</span>
           </span>
         }
@@ -108,6 +112,44 @@ export default async function PracticeAdminPage({ params }: PageProps<"/admin/de
               </ActionForm>
             </Panel>
           )}
+
+          <Panel
+            title="Featured spot"
+            description="A paid spot in the home page Featured row and the Sponsored box above matching search results. Always labeled. It never changes matching or search order."
+          >
+            <p className="mb-4 text-sm">
+              {featuredNow ? (
+                <>
+                  <strong className="text-navy">Featured</strong> until {formatDate(d.featuredUntil!)}
+                </>
+              ) : d.featuredUntil ? (
+                <span className="text-ink-muted">Not featured. Last spot ended {formatDate(d.featuredUntil)}.</span>
+              ) : (
+                <span className="text-ink-muted">Not featured.</span>
+              )}
+            </p>
+            {canBill ? (
+              canFeature || featuredNow ? (
+                <ActionForm action={setFeaturedAction} submitLabel={featuredNow ? "Update" : "Feature practice"} submitVariant="outline">
+                  <input type="hidden" name="dentistId" value={d.id} />
+                  <SelectField
+                    name="months"
+                    label={featuredNow ? "Change" : "Feature for"}
+                    defaultValue="1"
+                    options={[
+                      { value: "1", label: featuredNow ? "Add 1 month" : "1 month" },
+                      { value: "3", label: featuredNow ? "Add 3 months" : "3 months" },
+                      { value: "6", label: featuredNow ? "Add 6 months" : "6 months" },
+                      { value: "12", label: featuredNow ? "Add 12 months" : "12 months" },
+                      ...(featuredNow ? [{ value: "0", label: "End the spot now" }] : []),
+                    ]}
+                  />
+                </ActionForm>
+              ) : (
+                <p className="text-sm text-ink-muted">Only live, license-verified practices can be featured.</p>
+              )
+            ) : null}
+          </Panel>
 
           <Panel title="Membership">
             {activeSub ? (

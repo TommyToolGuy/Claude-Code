@@ -20,7 +20,7 @@ export const siteConfig = {
    * Keep this visible anywhere practices are presented to patients.
    */
   paidDisclosure:
-    "Participating dental practices pay a flat monthly membership fee to be part of our network. That fee never depends on how many patients we connect them with, and patients never pay us anything.",
+    "Participating dental practices pay a flat monthly membership fee to be part of our network. That fee never depends on how many patients we connect them with, and patients never pay us anything. Some practices also pay a flat monthly fee for a Featured or Sponsored spot, which is always labeled and never changes matching or the order of search results.",
   medicalDisclaimer:
     "We are not a dental practice and do not provide dental care or medical advice. Care decisions are between you and your dentist. If you have a medical emergency, call 911.",
 } as const;

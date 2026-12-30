@@ -3,13 +3,14 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Info, MapPinOff, SearchX } from "lucide-react";
 import { PracticeCard } from "@/components/practice/practice-card";
+import { FeaturedCard, FeaturedNote } from "@/components/practice/featured";
 import { SearchForm } from "@/components/practice/search-form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Container } from "@/components/ui/section";
 import { siteConfig } from "@/config/site";
 import { parseSearchFilters, RADIUS_OPTIONS } from "@/lib/search-params";
-import { getFilterOptions, searchPractices } from "@/server/practices";
+import { getFilterOptions, pickSponsored, searchPractices } from "@/server/practices";
 import { recordEvent } from "@/server/analytics";
 
 export const metadata: Metadata = {
@@ -80,6 +81,9 @@ async function SearchArea({ searchParams, part }: { searchParams: PageProps<"/de
   }
 
   const { origin, results } = search;
+  // Paid spots come only from this search's own results (same filters and distance),
+  // shown in a separate labeled box. The list below stays sorted by distance only.
+  const sponsored = pickSponsored(results, 2);
   const serviceName = options.services.find((s) => s.slug === f.service)?.name;
   const planName = options.insurancePlans.find((p) => p.slug === f.insurance)?.name;
   const nextRadius = RADIUS_OPTIONS.find((r) => r > f.radius);
@@ -124,6 +128,24 @@ async function SearchArea({ searchParams, part }: { searchParams: PageProps<"/de
           }
         />
       ) : (
+        <>
+        {sponsored.length > 0 && (
+          <aside aria-labelledby="sponsored-title" className="mt-8 rounded-card bg-sky-50 p-5 ring-1 ring-line md:p-6">
+            <h3 id="sponsored-title" className="text-sm font-bold tracking-[0.14em] text-ink-muted uppercase">
+              Sponsored
+            </h3>
+            <ul className={`mt-4 grid grid-cols-1 gap-5 ${sponsored.length > 1 ? "md:grid-cols-2" : "md:max-w-md"}`}>
+              {sponsored.map((r) => (
+                <li key={r.practice.id}>
+                  <FeaturedCard practice={r.practice} location={r.location} label="Sponsored" distanceMiles={r.distanceMiles} zip={zip} headingLevel="h4" />
+                </li>
+              ))}
+            </ul>
+            <FeaturedNote className="mt-4" />
+            <p className="mt-1 pl-6 text-sm text-ink-muted">Sponsored practices are also listed in the results below, in their usual place.</p>
+          </aside>
+        )}
+        <h3 className="sr-only">All results, sorted by distance</h3>
         <ul className="mt-8 space-y-6">
           {results.map((r) => (
             <li key={r.location.id}>
@@ -131,6 +153,7 @@ async function SearchArea({ searchParams, part }: { searchParams: PageProps<"/de
             </li>
           ))}
         </ul>
+        </>
       )}
     </div>
   );

@@ -216,6 +216,36 @@ export async function endManualMembershipAction(_prev: FormState, data: FormData
   return { ok: true, message: "Membership ended." };
 }
 
+// ───────────── Featured spots ─────────────
+
+/** Paid Featured spot: home page row and the "Sponsored" box above search results. */
+export async function setFeaturedAction(_prev: FormState, data: FormData): Promise<FormState> {
+  const admin = await guard("billing.manage");
+  if (!admin) return DENIED;
+  const dentistId = id.safeParse(data.get("dentistId"));
+  const months = z.coerce.number().int().min(0).max(12).safeParse(data.get("months"));
+  if (!dentistId.success || !months.success) return { ok: false, error: "Choose how long to feature the practice." };
+  const db = await getDb();
+  const d = await db.dentist.findUnique({ where: { id: dentistId.data }, select: { status: true, verificationStatus: true, featuredSince: true, featuredUntil: true } });
+  if (!d) return { ok: false, error: "Practice not found." };
+  const now = new Date();
+  if (months.data === 0) {
+    await db.dentist.update({ where: { id: dentistId.data }, data: { featuredUntil: now } });
+    await audit(admin, "practice.featured_ended", "dentist", dentistId.data);
+    revalidatePath("/admin", "layout");
+    return { ok: true, message: "Featured spot ended." };
+  }
+  if (d.status !== "ACTIVE" || d.verificationStatus !== "VERIFIED") return { ok: false, error: "Only live, verified practices can be featured." };
+  const stillFeatured = d.featuredUntil && d.featuredUntil > now;
+  const start = stillFeatured && d.featuredSince ? d.featuredSince : now;
+  const from = stillFeatured ? d.featuredUntil! : now;
+  const until = new Date(from.getTime() + months.data * 30 * 86_400_000);
+  await db.dentist.update({ where: { id: dentistId.data }, data: { featuredSince: start, featuredUntil: until } });
+  await audit(admin, "practice.featured_set", "dentist", dentistId.data, { months: months.data, until: until.toISOString() });
+  revalidatePath("/admin", "layout");
+  return { ok: true, message: `Featured until ${until.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/Los_Angeles" })}.` };
+}
+
 // ───────────── Referrals ─────────────
 
 export async function cancelReferralAction(_prev: FormState, data: FormData): Promise<FormState> {

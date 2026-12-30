@@ -119,3 +119,47 @@ export async function getFilterOptions() {
   ]);
   return { services, insurancePlans };
 }
+
+/**
+ * Practices with a paid Featured spot right now. Only live, license-verified
+ * practices qualify. The order is shuffled on every request so each featured
+ * practice gets a fair turn; it never affects matching or search order.
+ */
+export async function getFeaturedPractices(limit = 4) {
+  const db = await getDb();
+  const now = new Date();
+  const rows = await db.dentist.findMany({
+    where: { status: { in: SEARCHABLE }, verificationStatus: "VERIFIED", featuredUntil: { gt: now }, featuredSince: { lte: now } },
+    include: practiceInclude,
+  });
+  return shuffle(rows)
+    .slice(0, limit)
+    .map((p) => ({ ...p, locations: p.locations.map((l) => ({ ...l, hours: (l.hours as WeeklyHours | null) ?? null })) }));
+}
+
+export type FeaturedPractice = Awaited<ReturnType<typeof getFeaturedPractices>>[number];
+
+/** Is this practice's Featured spot active right now? */
+export function isFeaturedNow(p: { featuredSince: Date | null; featuredUntil: Date | null; verificationStatus: string; status: string }, now = new Date()) {
+  return p.status === "ACTIVE" && p.verificationStatus === "VERIFIED" && !!p.featuredSince && !!p.featuredUntil && p.featuredSince <= now && p.featuredUntil > now;
+}
+
+/** Pick up to `limit` featured practices from a search's own results (same filters and distance), in a fair random order. */
+export function pickSponsored<T extends { practice: Parameters<typeof isFeaturedNow>[0] & { id: string } }>(results: T[], limit = 2): T[] {
+  const seen = new Set<string>();
+  const eligible = results.filter((r) => {
+    if (!isFeaturedNow(r.practice) || seen.has(r.practice.id)) return false;
+    seen.add(r.practice.id);
+    return true;
+  });
+  return shuffle(eligible).slice(0, limit);
+}
+
+function shuffle<T>(items: T[]): T[] {
+  const a = [...items];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}

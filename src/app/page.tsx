@@ -3,6 +3,8 @@ import { ArrowRight } from "lucide-react";
 import { HomeHero } from "@/components/marketing/home-hero";
 import { Steps } from "@/components/marketing/steps";
 import { ServiceGrid } from "@/components/marketing/service-grid";
+import { Suspense } from "react";
+import { FeaturedPractices } from "@/components/marketing/featured-practices";
 import { Benefits } from "@/components/marketing/benefits";
 import { TrustBand } from "@/components/marketing/trust-band";
 import { Testimonials } from "@/components/marketing/testimonials";
@@ -53,6 +55,10 @@ export default function HomePage() {
           <ServiceGrid />
         </div>
       </Section>
+
+      <Suspense fallback={null}>
+        <FeaturedPractices />
+      </Suspense>
 
       <Section aria-labelledby="benefits-title">
         <SectionHeading

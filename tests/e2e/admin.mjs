@@ -112,6 +112,16 @@ await type("#f-notes", "Founding member trial");
 await clickSubmit("Add membership");
 check("manual membership added", Number(sql(`select count(*) from subscriptions where dentist_id='${spring}' and source='manual'`)) > 0 && Number(sql(`select count(*) from subscriptions where dentist_id='${spring}'`)) === before + 1);
 
+// Featured spot (paid placement, set by an admin)
+await clickSubmit("Feature practice");
+check("practice featured", sql(`select (featured_until > now() + interval '25 days')::text from dentists where id='${spring}'`) === "true");
+check("featured spot audited", Number(sql(`select count(*) from audit_logs where action='practice.featured_set' and entity_id='${spring}'`)) === 1);
+const home = await (await fetch(base + "/")).text();
+check("home page labels featured spots", home.includes("Featured practices") && home.includes("pay a flat monthly fee for this spot"));
+await p.select("#f-months", "0");
+await clickSubmit("Update");
+check("featured spot ended", sql(`select (featured_until <= now())::text from dentists where id='${spring}'`) === "true");
+
 // Referrals
 await go("/admin/referrals");
 t = await text();

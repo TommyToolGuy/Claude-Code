@@ -22,7 +22,7 @@ const benefits = [
 
 const steps = [
   { title: "A patient asks for help", body: "They tell us their ZIP code, the care they need, when, and how they'll pay." },
-  { title: "We match on fit, not fees", body: "Our matching looks at distance, services, insurance, availability and verification. Your membership plan never changes your rank." },
+  { title: "We match on fit, not fees", body: "Our matching looks at distance, services, insurance, availability and verification. Your membership plan never changes your rank. Optional Featured spots are separate, labeled and limited." },
   { title: "The patient picks you", body: "With their permission, we send their request to your inbox. You accept or decline before the deadline." },
   { title: "You reach out and book", body: "Contact the patient, then record the outcome so we can keep improving matches." },
 ];
