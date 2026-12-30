@@ -21,6 +21,7 @@
     "cf:build": "DEPLOY_TARGET=cloudflare opennextjs-cloudflare build",
     "cf:preview": "DEPLOY_TARGET=cloudflare opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "cf:deploy": "DEPLOY_TARGET=cloudflare opennextjs-cloudflare build && opennextjs-cloudflare deploy",
+    "cf:workers-build": "npm run db:deploy && npm run db:seed && npm run cf:build",
     "cf:typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts"
   },
   "dependencies": {

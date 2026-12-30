@@ -2,14 +2,15 @@ import "server-only";
 
 /**
  * Field-level encryption (AES-256-GCM) for secrets we must be able to read back,
- * such as two-step sign-in keys. The key comes from APP_ENCRYPTION_KEY
- * (32 random bytes, base64). Generate one with:  openssl rand -base64 32
+ * such as two-step sign-in keys. The key comes from APP_ENCRYPTION_KEY: either
+ * 32 random bytes, base64 (openssl rand -base64 32), or any random string of
+ * 32+ characters, e.g. from a password manager (hashed to a 256-bit key).
  */
 const DEV_KEY = "ZGV2LW9ubHkta2V5LWRvLW5vdC11c2UtaW4tcHJvZCE="; // "dev-only-key-do-not-use-in-prod!"
 
 let cached: Promise<CryptoKey> | null = null;
 
-function keyBytes() {
+async function keyBytes(): Promise<Uint8Array> {
   const raw = process.env.APP_ENCRYPTION_KEY;
   if (!raw) {
     if (process.env.NODE_ENV === "production" && process.env.ALLOW_DEV_ENCRYPTION_KEY !== "1") {
@@ -17,13 +18,20 @@ function keyBytes() {
     }
     return Uint8Array.from(atob(DEV_KEY), (c) => c.charCodeAt(0));
   }
-  const bytes = Uint8Array.from(atob(raw), (c) => c.charCodeAt(0));
-  if (bytes.length !== 32) throw new Error("APP_ENCRYPTION_KEY must be 32 bytes, base64 encoded.");
-  return bytes;
+  const value = raw.trim();
+  let bytes: Uint8Array | null = null;
+  try {
+    bytes = Uint8Array.from(atob(value), (c) => c.charCodeAt(0));
+  } catch {
+    bytes = null; // not base64: treat it as a passphrase below
+  }
+  if (bytes?.length === 32) return bytes;
+  if (value.length >= 32) return new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
+  throw new Error("APP_ENCRYPTION_KEY is too short. Use 32 random bytes in base64, or a random string of at least 32 characters.");
 }
 
 function getKey() {
-  cached ??= crypto.subtle.importKey("raw", keyBytes() as BufferSource, "AES-GCM", false, ["encrypt", "decrypt"]);
+  cached ??= keyBytes().then((k) => crypto.subtle.importKey("raw", k as BufferSource, "AES-GCM", false, ["encrypt", "decrypt"]));
   return cached;
 }
 

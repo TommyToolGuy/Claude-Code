@@ -26,7 +26,7 @@ Stripe billing is optional locally; see `docs/STRIPE.md`. Emails and texts are n
 
 Other commands: `npm run build` (production build), `npm run lint` (code checks), `npm run typecheck`, `npm test` (unit tests), `npm run test:e2e` (browser tests; see `docs/TESTING.md`). See `docs/DATABASE.md` for database commands.
 
-**Going live:** follow `docs/LAUNCH-CHECKLIST.md`, then `docs/DEPLOY-CLOUDFLARE.md`.
+**Going live:** follow `docs/LAUNCH-CHECKLIST.md`, then `docs/DEPLOY-CLOUDFLARE.md` (Terminal) or `docs/DEPLOY-CLOUDFLARE-BROWSER.md` (browser only).
 
 ## Build phases
 

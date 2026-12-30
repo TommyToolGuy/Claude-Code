@@ -1,5 +1,7 @@
 # Putting Smile 702 on Cloudflare
 
+**Prefer the browser?** `docs/DEPLOY-CLOUDFLARE-BROWSER.md` does the same without Terminal: Cloudflare builds the site from GitHub (Workers Builds) using `npm run cf:workers-build`.
+
 The site runs on **Cloudflare Workers** (using the OpenNext adapter). The database is a normal PostgreSQL database hosted by **Neon** or **Supabase**, and Cloudflare **Hyperdrive** connects the two quickly and safely.
 
 > **Before real patients use it:** right now the site holds fictional sample data only. Do not collect real patient information until (1) an attorney has reviewed the referral model and legal pages, (2) a security/privacy review is done, and (3) you have signed business associate agreements (BAAs) where needed. As of Dec 2026, Cloudflare generally offers a BAA only on Enterprise contracts, Neon requires its Scale plan plus a signed BAA, and Supabase requires a paid plan with its HIPAA add-on. Check each vendor's current terms.

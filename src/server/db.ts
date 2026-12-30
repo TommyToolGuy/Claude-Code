@@ -34,6 +34,11 @@ const cloudflareClient = cache(async () => {
   return new PrismaClient({ adapter: new PrismaPg({ connectionString, maxUses: 1 }) });
 });
 
+// While `next build` pre-renders pages (e.g. the plans on /for-dentists), there is
+// no Hyperdrive: use DATABASE_URL directly when it is set (Cloudflare Workers
+// Builds sets it as a build secret).
+const buildingWithDatabaseUrl = process.env.NEXT_PHASE === "phase-production-build" && Boolean(process.env.DATABASE_URL);
+
 export async function getDb(): Promise<PrismaClient> {
-  return onCloudflare ? cloudflareClient() : nodeClient();
+  return onCloudflare && !buildingWithDatabaseUrl ? cloudflareClient() : nodeClient();
 }
