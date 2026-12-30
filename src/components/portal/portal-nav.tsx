@@ -21,6 +21,7 @@ import {
   Mail,
   MessageSquareLock,
   KeyRound,
+  Clapperboard,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -43,6 +44,7 @@ const ICONS: Record<string, LucideIcon> = {
   requests: MessageSquareLock,
   messages: Mail,
   security: KeyRound,
+  video: Clapperboard,
 };
 
 export type PortalNavItem = { href: string; label: string; icon: keyof typeof ICONS; badge?: number };

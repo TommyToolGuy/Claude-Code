@@ -14,17 +14,19 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   const admin = await requireUser(["ADMIN"]);
   if (admin.needsTwoStepSetup) redirect("/account/security?required=1");
   const db = await getDb();
-  const [pending, openRequests] = await Promise.all([
+  const [pending, openRequests, videosWaiting] = await Promise.all([
     db.dentist.count({ where: { verificationStatus: "PENDING" } }),
     can(admin.adminRole, "support.manage")
       ? Promise.all([db.privacyRequest.count({ where: { status: { in: ["RECEIVED", "VERIFYING"] } } }), db.contactMessage.count({ where: { handledAt: null } })]).then(([a, b]) => a + b)
       : 0,
+    db.practiceVideo.count({ where: { status: "PENDING" } }),
   ]);
 
   const all: (PortalNavItem & { perm: Permission })[] = [
     { href: "/admin", label: "Overview", icon: "overview", perm: "analytics.view" },
     { href: "/admin/verifications", label: "Verification queue", icon: "queue", badge: pending, perm: "dentists.manage" },
     { href: "/admin/dentists", label: "Practices", icon: "profile", perm: "dentists.view" },
+    { href: "/admin/videos", label: "Intro videos", icon: "video", badge: videosWaiting, perm: "dentists.manage" },
     { href: "/admin/referrals", label: "Referrals", icon: "referrals", perm: "referrals.view" },
     { href: "/admin/matching", label: "Matching rules", icon: "matching", perm: "matching.manage" },
     { href: "/admin/subscriptions", label: "Plans & subscriptions", icon: "billing", perm: "billing.view" },

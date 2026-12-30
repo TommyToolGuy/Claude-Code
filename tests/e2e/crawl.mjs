@@ -28,10 +28,10 @@ const refId = sql("select id from referrals order by created_at limit 1");
 const PUBLIC = ["/", "/how-it-works", "/find-a-dentist", "/dentists?zip=89123", `/dentists/${slug}`, "/for-dentists", "/for-dentists/join", "/about", "/contact", "/privacy/request",
   "/legal/privacy", "/legal/terms", "/legal/cookies", "/legal/patient-consent", "/legal/dentist-agreement", "/login", "/login/forgot", "/request/deleted", "/no-such-page"];
 const DENTIST = ["/dashboard", "/dashboard/referrals", `/dashboard/referrals/${dentistMatch}`, "/dashboard/profile", "/dashboard/locations", `/dashboard/locations/${loc}`, "/dashboard/services",
-  "/dashboard/insurance", "/dashboard/dentists", "/dashboard/verification", "/dashboard/billing", "/dashboard/settings", "/account/security"];
+  "/dashboard/insurance", "/dashboard/dentists", "/dashboard/verification", "/dashboard/billing", "/dashboard/settings", "/dashboard/video", "/account/security"];
 const ADMIN = ["/admin", "/admin/verifications", ...(pendingId ? [`/admin/verifications/${pendingId}`] : []), "/admin/dentists", `/admin/dentists/${practiceId}`, "/admin/referrals", `/admin/referrals/${refId}`,
   "/admin/matching", "/admin/subscriptions", "/admin/analytics", "/admin/compliance", "/admin/compliance?tab=audit", "/admin/compliance?tab=consent", "/admin/compliance?tab=retention",
-  "/admin/requests", "/admin/requests?tab=messages", "/admin/notifications", "/admin/team"];
+  "/admin/requests", "/admin/requests?tab=messages", "/admin/notifications", "/admin/team", "/admin/videos"];
 
 const b = await puppeteer.launch({ executablePath: process.env.CHROME_PATH ?? "/usr/bin/google-chrome", args: ["--no-sandbox"] });
 const problems = [];

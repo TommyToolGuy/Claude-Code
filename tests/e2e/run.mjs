@@ -24,6 +24,7 @@ const SUITES = [
   ["portal", "dentist dashboard"],
   ["phase6", "emails, texts, patient links, privacy requests, two-step sign-in"],
   ["permissions", "every page and action for every kind of user"],
+  ["video", "practice intro videos: paywall, upload, phone alert, review, playback"],
   ["crawl", "every page at phone, tablet and desktop sizes + accessibility"],
 ];
 

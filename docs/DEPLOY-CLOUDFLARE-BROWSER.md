@@ -96,6 +96,23 @@ If you leave them, every new build reloads the sample data and resets the sample
 
 Also under **Settings → Build**, turn off builds for other (non-production) branches if that option is on. You only need `smile702-platform`.
 
+## Part 7: Intro videos and phone alerts
+
+Practices with a paid membership can upload a short intro video from **Dashboard → Intro video**. Nothing appears on the site until you approve it. Videos are stored in Cloudflare R2.
+
+**Cost (checked Dec 30, 2026):** R2's free allowance each month is 10 GB of storage, 1 million uploads and 10 million reads, and downloads are free. A video is at most 95 MB, so about 100 approved videos fit in the free 10 GB. Above that, storage costs $0.015 per GB a month, rising to $0.0185 from Jan 1, 2027. Check the [R2 pricing page](https://developers.cloudflare.com/r2/pricing/) for current prices.
+
+Do steps 1 and 2 **before** pushing the video code. The deploy needs the bucket to exist.
+
+1. **Turn on R2:** open **Storage & databases → R2 object storage** (or go to https://dash.cloudflare.com/?to=/:account/r2). If asked, accept R2's terms. Your card is already on file.
+2. **Create the bucket:** click **Create bucket**, name it exactly `smile702-videos`, leave the location on Automatic, and click **Create bucket**. Don't turn on public access: the site plays videos through its own address.
+3. **Phone alerts (ntfy):**
+   - Make a new topic name just for Smile 702. Use your password manager's generator, with **letters and numbers only and 30 or more characters**. Anyone who knows a ntfy topic name can read it, so treat it like a password, and don't reuse the one from your other site.
+   - In the ntfy app on your phone, tap **+**, enter that topic name and subscribe.
+   - In Cloudflare, open **Workers & Pages → smile702 → Settings → Variables and Secrets → Add**. Type **Secret**, name `NTFY_TOPIC`, and paste the topic name as the value. Click **Deploy**.
+   - Optional: if you use your own ntfy server or a ntfy access token, add `NTFY_SERVER` (for example `https://ntfy.example.com`) and `NTFY_TOKEN` the same way.
+4. **What you'll get:** when a practice uploads, your phone shows "Smile 702: video to review". Tap **Review video**. You'll sign in to the Cloudflare lock and then the site admin, if you're not already signed in. Then watch the video and tap **Approve and publish** or **Reject** (with a reason the practice sees). The alert itself never contains a button that approves anything, so someone who sees your topic can't approve a video.
+
 ## Later updates
 
 Nothing to do. When new code is pushed to `smile702-platform` on GitHub, Cloudflare rebuilds and redeploys by itself. Database updates are applied as part of the build.

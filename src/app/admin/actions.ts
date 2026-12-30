@@ -12,6 +12,7 @@ import { getActiveMatchingConfig } from "@/server/matching";
 import { afterOfferClosed, erasePatient, offerBackup } from "@/server/referral-flow";
 import { deliverSoon, practiceMessages, queueMessages } from "@/server/notify";
 import { siteOrigin } from "@/server/site";
+import { deleteVideo } from "@/server/video-storage";
 import type { TemplateName } from "@/lib/notification-templates";
 import { passwordSchema } from "@/lib/dentist-forms";
 import { formObject, invalid, type FormState } from "@/lib/form-state";
@@ -244,6 +245,38 @@ export async function setFeaturedAction(_prev: FormState, data: FormData): Promi
   await audit(admin, "practice.featured_set", "dentist", dentistId.data, { months: months.data, until: until.toISOString() });
   revalidatePath("/admin", "layout");
   return { ok: true, message: `Featured until ${until.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/Los_Angeles" })}.` };
+}
+
+// ───────────── Intro videos ─────────────
+
+export async function reviewVideoAction(_prev: FormState, data: FormData): Promise<FormState> {
+  const admin = await guard("dentists.manage");
+  if (!admin) return DENIED;
+  const videoId = id.safeParse(data.get("videoId"));
+  const decision = z.enum(["approve", "reject"]).safeParse(data.get("decision"));
+  const note = String(data.get("note") ?? "").trim().slice(0, 500);
+  if (!videoId.success || !decision.success) return { ok: false, error: "Choose approve or reject." };
+  if (decision.data === "reject" && note.length < 5) return { ok: false, error: "Add a short reason for the practice.", fieldErrors: { note: "The practice sees this." } };
+  const db = await getDb();
+  const v = await db.practiceVideo.findUnique({ where: { id: videoId.data } });
+  if (!v || v.status !== "PENDING") return { ok: false, error: "This video has already been reviewed or replaced." };
+  const now = new Date();
+  let removed: string[] = [];
+  if (decision.data === "approve") {
+    const old = await db.practiceVideo.findMany({ where: { dentistId: v.dentistId, status: "APPROVED" }, select: { id: true, storageKey: true } });
+    await db.$transaction([
+      db.practiceVideo.updateMany({ where: { id: { in: old.map((o) => o.id) } }, data: { status: "REPLACED" } }),
+      db.practiceVideo.update({ where: { id: v.id }, data: { status: "APPROVED", reviewedById: admin.id, reviewedAt: now, reviewNote: note || null } }),
+    ]);
+    removed = old.map((o) => o.storageKey);
+  } else {
+    await db.practiceVideo.update({ where: { id: v.id }, data: { status: "REJECTED", reviewedById: admin.id, reviewedAt: now, reviewNote: note } });
+    removed = [v.storageKey]; // a rejected video is never shown, so the file isn't kept
+  }
+  for (const key of removed) await deleteVideo(key).catch(() => {});
+  await audit(admin, decision.data === "approve" ? "practice.video_approved" : "practice.video_rejected", "practice_video", v.id, { dentistId: v.dentistId, note });
+  revalidatePath("/admin", "layout");
+  return { ok: true, message: decision.data === "approve" ? "Approved. It's live on the practice's profile." : "Rejected. The practice can see your reason." };
 }
 
 // ───────────── Referrals ─────────────

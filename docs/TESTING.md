@@ -19,6 +19,7 @@ Each suite drives Chrome through the site like a person would.
 | `portal` | Dentist registration, profile, offices, services, insurance, licenses, verification, accepting and declining requests |
 | `phase6` | Emails and texts in the outbox, private patient links (choose a backup, cancel, delete), privacy requests, password reset, two-step sign-in, scheduled jobs |
 | `permissions` | Every admin and dashboard page for 6 kinds of user (visitor, dentist, practice under review, Analyst, Operations, Owner); patient names hidden from Analysts; forged requests with the wrong account (wrong admin role, signed out, dentist on admin forms, another practice's request or office), each with a control that proves the same form works for the right account |
+| `video` | Practice intro videos: no upload without an active paid membership (page and server), the no-patients confirmation, file type, other-website uploads refused, real upload with progress, phone alert content (no practice name, no approve button), private until approved, admin review on a phone-sized screen, public playback with seeking, a rejected replacement leaves the old video live. For the alert check, start the site with `NTFY_TOPIC=e2e-test NTFY_SERVER=http://localhost:3199` |
 | `crawl` | Every page at phone (390px), tablet (820px) and desktop sizes: errors, sideways scrolling, broken links, and an automated accessibility scan (axe, WCAG 2 AA) |
 
 ### Running them on your computer

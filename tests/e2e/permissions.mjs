@@ -113,6 +113,7 @@ const ADMIN_PAGES = [
   ["/admin/notifications", "compliance.view"],
   ["/admin/matching", "matching.manage"],
   ["/admin/team", "team.manage"],
+  ["/admin/videos", "dentists.manage"],
 ];
 const ALLOWED = {
   analyst: ["analytics", "dentists.view", "referrals.view", "billing.view"],
@@ -142,7 +143,7 @@ for (const [p, expect] of [[analyst, false], [operations, true], [owner, true]])
 }
 
 // ── Dentist dashboard pages ──
-const DASH = ["/dashboard", "/dashboard/referrals", "/dashboard/profile", "/dashboard/locations", "/dashboard/services", "/dashboard/insurance", "/dashboard/dentists", "/dashboard/verification", "/dashboard/billing", "/dashboard/settings"];
+const DASH = ["/dashboard", "/dashboard/referrals", "/dashboard/profile", "/dashboard/locations", "/dashboard/services", "/dashboard/insurance", "/dashboard/dentists", "/dashboard/verification", "/dashboard/billing", "/dashboard/settings", "/dashboard/video"];
 for (const p of [anon, analyst, owner]) {
   for (const url of [...DASH, "/account/security"].filter((u) => p === anon || u !== "/account/security")) {
     const r = await visit(p, url);

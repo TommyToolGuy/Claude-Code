@@ -17,6 +17,7 @@ import {
   UserRound,
   Wallet,
 } from "lucide-react";
+import { getApprovedVideo } from "@/server/videos";
 import { AvailabilityNote, SampleBadge, UnverifiedTag, VerificationBadge } from "@/components/practice/badges";
 import { PracticeMap } from "@/components/practice/practice-map";
 import { Photo } from "@/components/marketing/photo";
@@ -49,6 +50,7 @@ export default function PracticePage({ params }: PageProps<"/dentists/[slug]">) 
 async function PracticeProfileView({ params }: { params: PageProps<"/dentists/[slug]">["params"] }) {
   const { slug } = await params;
   const practice = await getPracticeProfile(slug);
+  const video = practice ? await getApprovedVideo(practice.id) : null;
   if (!practice) notFound();
 
   const primary = practice.locations[0];
@@ -158,6 +160,18 @@ async function PracticeProfileView({ params }: { params: PageProps<"/dentists/[s
               )}
             </ul>
           </section>
+
+          {video && (
+            <section aria-labelledby="video-title">
+              <h2 id="video-title" className="text-2xl font-extrabold">
+                Meet the practice
+              </h2>
+              <video controls preload="metadata" playsInline className="mt-4 aspect-video w-full rounded-card bg-navy" src={`/api/videos/${video.id}`}>
+                Your browser can&apos;t play this video.
+              </video>
+              <p className="mt-2 text-sm text-ink-muted">Video provided by the practice.</p>
+            </section>
+          )}
 
           {/* Dentists & credentials */}
           <section aria-labelledby="team-title">

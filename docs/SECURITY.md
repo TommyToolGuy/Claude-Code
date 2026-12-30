@@ -33,6 +33,8 @@ Because it's cheap insurance, the build still uses vendors that offer BAAs (Neon
 | Retention | Patient identity deleted automatically after 24 months; privacy requests kept 24 months after closing; contact messages 12 months |
 | Scheduled jobs | Every 15 minutes: expire offers, reminders, message retries, data deletion, clean-up |
 
+**Practice intro videos:** uploads need a signed-in practice owner or manager with an active paid membership, checked on the server. They also need a same-site Origin, an MP4/MOV/WebM file of 95 MB or less, a no-patients confirmation, and at most 5 uploads a day. Files go to a private R2 bucket. Only an approved video is served publicly. Pending videos are visible only to admins and that practice's own team. Rejected and replaced files are deleted. The ntfy phone alert holds no practice or patient details and no approve link: approval needs an admin sign-in with two-step.
+
 **Password hashing note (Dec 30):** Cloudflare Workers refuse PBKDF2 above 100,000 rounds, so hashes use 100,000. That is below OWASP's current guidance for PBKDF2-HMAC-SHA256 (600,000). It's acceptable for the private preview with sample accounts. Lockout after 5 wrong tries and database rate limits slow online guessing, but a stolen database would be easier to crack offline. Before real accounts, pick one of these:
 - **Argon2id compiled to WebAssembly** (e.g. the `hash-wasm` package), tuned to fit Workers' CPU limits. This is the modern recommendation.
 - **A secret "pepper":** HMAC each PBKDF2 hash with a key stored as a Worker secret (not in the database), so a database leak alone can't be cracked.

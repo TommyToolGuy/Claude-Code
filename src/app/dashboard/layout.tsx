@@ -103,6 +103,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
     { href: "/dashboard", label: "Overview", icon: "overview" },
     { href: "/dashboard/referrals", label: "Referrals", icon: "referrals", badge: counts.newCount },
     { href: "/dashboard/profile", label: "Practice profile", icon: "profile" },
+    { href: "/dashboard/video", label: "Intro video", icon: "video" },
     { href: "/dashboard/locations", label: "Offices", icon: "locations" },
     { href: "/dashboard/services", label: "Services", icon: "services" },
     { href: "/dashboard/insurance", label: "Insurance", icon: "insurance" },

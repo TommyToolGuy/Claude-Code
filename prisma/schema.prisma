@@ -306,6 +306,7 @@ model Dentist {
   consentRecords ConsentRecord[]
   agreements     AgreementAcceptance[]
   invoices       BillingInvoice[]
+  videos         PracticeVideo[]
 
   @@index([status, verificationStatus])
   @@index([featuredUntil])
@@ -642,6 +643,36 @@ model Subscription {
 }
 
 // ───────────────────────────── Reviews, notifications ─────────────────────────────
+
+enum VideoStatus {
+  PENDING // waiting for an admin to watch it
+  APPROVED // shown on the public profile
+  REJECTED
+  REPLACED // a newer upload took its place; the file is deleted
+}
+
+/// A practice's introductory video. Stored in Cloudflare R2 (or a local folder in
+/// development). Only an APPROVED video is shown publicly, and only one at a time.
+model PracticeVideo {
+  id           String      @id @default(cuid())
+  dentistId    String      @map("dentist_id")
+  storageKey   String      @unique @map("storage_key")
+  contentType  String      @map("content_type")
+  sizeBytes    Int         @map("size_bytes")
+  status       VideoStatus @default(PENDING)
+  uploadedById String?     @map("uploaded_by_id")
+  reviewedById String?     @map("reviewed_by_id")
+  reviewedAt   DateTime?   @map("reviewed_at")
+  reviewNote   String?     @map("review_note") // reason shown to the practice when rejected
+  createdAt    DateTime    @default(now()) @map("created_at")
+  updatedAt    DateTime    @updatedAt @map("updated_at")
+
+  dentist Dentist @relation(fields: [dentistId], references: [id], onDelete: Cascade)
+
+  @@index([dentistId, status])
+  @@index([status, createdAt])
+  @@map("practice_videos")
+}
 
 /// Patient reviews. Only real, verified reviews. Never seeded with invented content.
 model Review {
