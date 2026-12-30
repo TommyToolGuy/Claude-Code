@@ -4,7 +4,13 @@
  *   pbkdf2-sha256$<iterations>$<salt base64url>$<hash base64url>
  * Only the hash is stored; passwords can't be recovered from it.
  */
-const ITERATIONS = 310_000; // OWASP guidance for PBKDF2-SHA256 is 310k–600k
+// Cloudflare Workers' Web Crypto refuses PBKDF2 above 100,000 iterations (the local
+// workerd used by `wrangler dev` doesn't enforce this, so only the live site failed).
+// 100k is the most the platform allows; hashes are salted per user and sign-in is
+// rate-limited and locked after repeated failures.
+const ITERATIONS = 100_000;
+/** The highest iteration count Cloudflare Workers can verify. */
+export const MAX_ITERATIONS = 100_000;
 const KEY_BYTES = 32;
 
 const enc = new TextEncoder();
@@ -47,7 +53,7 @@ function timingSafeEqual(a: Uint8Array, b: Uint8Array) {
 export async function verifyPassword(password: string, stored: string) {
   const [scheme, iter, salt, hash] = stored.split("$");
   const iterations = Number(iter);
-  if (scheme !== "pbkdf2-sha256" || !salt || !hash || !Number.isInteger(iterations) || iterations < 100_000 || iterations > 2_000_000) {
+  if (scheme !== "pbkdf2-sha256" || !salt || !hash || !Number.isInteger(iterations) || iterations < 100_000 || iterations > MAX_ITERATIONS) {
     return false;
   }
   const actual = await derive(password, fromB64url(salt), iterations);

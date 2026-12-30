@@ -42,6 +42,8 @@ Keep every key in a password manager. Never paste a key into a code file or a ch
 
 ## 3. Security and privacy review (Will + reviewer)
 
+- [ ] Stronger password hashing for real accounts (Argon2id via WebAssembly, or PBKDF2 plus a secret pepper). Today it is 100,000 PBKDF2 rounds, the most Cloudflare Workers allow, which is below OWASP's 600,000. See `SECURITY.md`.
+
 - [ ] All automated checks pass on the exact commit you deploy (GitHub → Actions → CI is green; see `TESTING.md`).
 - [ ] Independent security review / penetration test of the production-like site, including the patient request form, private patient links (`/request/...`), the dentist dashboard and the admin dashboard. Fix anything rated medium or higher before launch.
 - [ ] Confirm no ad pixels, analytics vendors or other third-party scripts were added. The Content Security Policy in `next.config.ts` blocks them; don't loosen it without a privacy review.
