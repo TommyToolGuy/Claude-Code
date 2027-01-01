@@ -40,7 +40,7 @@ await nextBtn(); await waitHeading("reach you");
 await nextBtn(); await sleep(300);
 console.log("A contact errors:", await p.$$eval("[id^=err-]", (e) => e.map((x) => x.id)));
 await p.type("#firstName", "Test"); await p.type("#lastName", "Fictional"); await p.type("#phone", "702-555-0199");
-await p.click("#consentShare"); await p.click("#consentTerms");
+await p.click("#consentShare"); await p.click("#consentContact"); await p.click("#consentTerms");
 await nextBtn();
 await p.waitForFunction(() => location.pathname.endsWith("/confirmation"), { timeout: 15000 }); await sleep(1200);
 console.log("A confirmation:", p.url().replace(base, ""), "|", (await p.$eval("main", (e) => e.innerText)).split("\n").slice(0, 4).join(" | "));
@@ -63,7 +63,7 @@ await nextBtn(); await waitHeading("reach you");
 console.log("C going to:", await p.$$eval("form section li", (l) => l.map((x) => x.textContent.slice(0, 40))));
 await p.type("#firstName", "Multi"); await p.type("#lastName", "Sample"); await p.type("#email", "multi@example.com");
 await p.evaluate(() => document.querySelector("input[name=preferredContact][value=email]").click());
-await p.click("#consentShare"); await p.click("#consentTerms"); await nextBtn();
+await p.click("#consentShare"); await p.click("#consentContact"); await p.click("#consentTerms"); await nextBtn();
 await p.waitForFunction(() => location.pathname.endsWith("/confirmation"), { timeout: 15000 }); await sleep(1200);
 console.log("C confirmation:", (await p.$eval("main", (e) => e.innerText)).split("\n").slice(0, 3).join(" | "));
 

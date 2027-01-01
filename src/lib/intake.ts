@@ -50,7 +50,7 @@ export const contactSchema = z
     preferredContact: z.enum(["phone", "sms", "email"]),
     consentShare: z.literal(true, { message: "Please agree so we can share your request with the practice." }),
     consentTerms: z.literal(true, { message: "Please agree to the Terms of Service and Privacy Policy." }),
-    consentSms: z.boolean().optional(),
+    consentContact: z.boolean().optional(),
     updatesBySms: z.boolean().optional(),
   })
   .superRefine((v, ctx) => {
@@ -61,12 +61,19 @@ export const contactSchema = z
  * Checks that the chosen contact method has the details it needs.
  * Also run separately in the browser so these errors show alongside the others.
  */
-export function contactMethodIssues(v: { phone: string; email: string; preferredContact: string; consentSms?: boolean }) {
+export function contactMethodIssues(v: { phone: string; email: string; preferredContact: string; consentContact?: boolean }) {
   const out: Record<string, string> = {};
   const phone = v.phone.replace(/\D/g, "");
   if ((v.preferredContact === "phone" || v.preferredContact === "sms") && !phone) out.phone = "Please enter a phone number so the practice can reach you.";
   if (v.preferredContact === "email" && !v.email.trim()) out.email = "Please enter an email address so the practice can reach you.";
-  if (v.preferredContact === "sms" && !v.consentSms) out.consentSms = "Please agree to receive texts, or choose another contact method.";
+  // The patient ticks the exact sentence that's stored as their contact consent.
+  if (!v.consentContact)
+    out.consentContact =
+      v.preferredContact === "sms"
+        ? "Please agree to receive texts, or choose another contact method."
+        : v.preferredContact === "email"
+          ? "Please agree that the practice may email you, or choose another contact method."
+          : "Please agree that the practice may call you, or choose another contact method.";
   return out;
 }
 

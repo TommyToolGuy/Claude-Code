@@ -65,7 +65,7 @@ export function IntakeWizard({
     consentShare: false,
     consentTerms: false,
     updatesBySms: false,
-    consentSms: false,
+    consentContact: false,
   });
 
   const [pending, startTransition] = useTransition();
@@ -370,7 +370,7 @@ export function IntakeWizard({
                         contact.preferredContact === m.value ? "border-brand bg-brand text-white" : "border-line text-navy hover:border-brand",
                       )}
                     >
-                      <input type="radio" name="preferredContact" value={m.value} className="sr-only" checked={contact.preferredContact === m.value} onChange={() => setContact({ ...contact, preferredContact: m.value })} />
+                      <input type="radio" name="preferredContact" value={m.value} className="sr-only" checked={contact.preferredContact === m.value} onChange={() => setContact({ ...contact, preferredContact: m.value, consentContact: false })} />
                       {m.label}
                     </label>
                   ))}
@@ -398,11 +398,9 @@ export function IntakeWizard({
                   <Checkbox id="consentShare" checked={contact.consentShare} onChange={(v) => setContact({ ...contact, consentShare: v })} error={errors.consentShare}>
                     {shareConsentText(selectedMatches.map((m) => m.practiceName))}
                   </Checkbox>
-                  {contact.preferredContact === "sms" && (
-                    <Checkbox id="consentSms" checked={contact.consentSms} onChange={(v) => setContact({ ...contact, consentSms: v })} error={errors.consentSms}>
-                      {contactConsentText("sms")}
-                    </Checkbox>
-                  )}
+                  <Checkbox id="consentContact" checked={contact.consentContact} onChange={(v) => setContact({ ...contact, consentContact: v })} error={errors.consentContact}>
+                    {contactConsentText(contact.preferredContact)}
+                  </Checkbox>
                   {contact.phone.replace(/\D/g, "").length >= 10 && (
                     <Checkbox id="updatesBySms" checked={contact.updatesBySms} onChange={(v) => setContact({ ...contact, updatesBySms: v })}>
                       {SMS_UPDATES_CONSENT_TEXT} <span className="text-ink-muted">(Optional)</span>

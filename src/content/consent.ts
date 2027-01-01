@@ -3,7 +3,7 @@
  * Whenever this text changes, bump CONSENT_VERSION. Each consent record stores the
  * version and the exact text the patient saw.
  */
-export const CONSENT_VERSION = "2026-12-draft-2";
+export const CONSENT_VERSION = "2027-01-draft-3"; // draft-3: the call/email consent sentence is now shown and ticked, like the text one
 
 export function shareConsentText(practiceNames: string[]) {
   const list = practiceNames.length === 1 ? practiceNames[0] : `${practiceNames.slice(0, -1).join(", ")} and ${practiceNames.at(-1)}`;
