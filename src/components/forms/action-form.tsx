@@ -9,6 +9,20 @@ import type { FormState } from "@/lib/form-state";
 
 const FormStateContext = React.createContext<{ state: FormState; pending: boolean; idPrefix: string }>({ state: null, pending: false, idPrefix: "" });
 
+/**
+ * False until the page's JavaScript has loaded. Before that, a click on a submit
+ * button would do a plain page reload (the form is handled in JavaScript), which
+ * looks like the button did nothing. So buttons stay disabled until then.
+ */
+const noopSubscribe = () => () => {};
+export function useHydrated() {
+  return React.useSyncExternalStore(
+    noopSubscribe,
+    () => true,
+    () => false,
+  );
+}
+
 /** Element id for a field. Forms repeated on one page pass idPrefix so ids stay unique. */
 export function useFieldId(name: string) {
   return `${React.useContext(FormStateContext).idPrefix}f-${name}`;
@@ -46,6 +60,7 @@ export function ActionForm({
   idPrefix?: string;
 }) {
   const [state, formAction, pending] = React.useActionState(action, null);
+  const hydrated = useHydrated();
   const router = useRouter();
   const statusRef = React.useRef<HTMLDivElement>(null);
 
@@ -63,6 +78,7 @@ export function ActionForm({
         className={cn("space-y-5", className)}
         onSubmit={(e) => {
           e.preventDefault();
+          if (pending) return;
           if (confirm && !window.confirm(confirm)) return;
           const data = new FormData(e.currentTarget);
           React.startTransition(() => formAction(data));
@@ -83,8 +99,8 @@ export function ActionForm({
         </div>
         {!hideSubmit && (
           <div className="flex flex-wrap items-center gap-3">
-            <Button type="submit" variant={submitVariant} disabled={pending}>
-              {pending && <Loader2 className="animate-spin" aria-hidden />}
+            <Button type="submit" variant={submitVariant} disabled={pending || !hydrated} aria-busy={pending || !hydrated}>
+              {(pending || !hydrated) && <Loader2 className="animate-spin" aria-hidden />}
               {pending ? "Saving…" : submitLabel}
             </Button>
             {footer}
@@ -97,9 +113,10 @@ export function ActionForm({
 
 export function SubmitButton({ children, ...props }: ButtonProps) {
   const { pending } = React.useContext(FormStateContext);
+  const hydrated = useHydrated();
   return (
-    <Button type="submit" disabled={pending} {...props}>
-      {pending && <Loader2 className="animate-spin" aria-hidden />}
+    <Button type="submit" disabled={pending || !hydrated} {...props}>
+      {(pending || !hydrated) && <Loader2 className="animate-spin" aria-hidden />}
       {children}
     </Button>
   );

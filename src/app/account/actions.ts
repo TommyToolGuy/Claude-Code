@@ -21,7 +21,9 @@ async function audit(userId: string, role: string, action: string) {
 export async function startTwoStepSetupAction(): Promise<FormState> {
   const user = await requireUser();
   const db = await getDb();
-  await db.userCredential.update({ where: { userId: user.id }, data: { totpPendingEnc: await encryptText(newTotpSecret()) } });
+  // Keep a setup that's already started: a second click (or a slow page) must not
+  // swap the key after the QR code has been scanned, or every code would fail.
+  await db.userCredential.updateMany({ where: { userId: user.id, totpPendingEnc: null, totpEnabledAt: null }, data: { totpPendingEnc: await encryptText(newTotpSecret()) } });
   revalidatePath("/account/security");
   return { ok: true };
 }

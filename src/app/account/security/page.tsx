@@ -63,6 +63,7 @@ export default async function SecurityPage({ searchParams }: PageProps<"/account
               <div>
                 <ol className="list-decimal space-y-2 pl-5 text-sm">
                   <li>Open an authenticator app (for example Google Authenticator, Microsoft Authenticator or 1Password).</li>
+                  <li>If the app already has a Smile702 entry from an earlier setup, delete it first, because its codes won&apos;t work anymore.</li>
                   <li>Scan the QR code, or type this key:</li>
                 </ol>
                 <p className="mt-2 break-all rounded-xl bg-sky px-3 py-2 font-mono text-sm tracking-wider text-navy" data-testid="totp-secret">
