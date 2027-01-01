@@ -30,6 +30,7 @@ Keep every key in a password manager. Never paste a key into a code file or a ch
 |---|---|---|
 | Production database (Neon or Supabase, US West) | Hyperdrive + your computer for migrations | `DEPLOY-CLOUDFLARE.md` step 1 |
 | `IP_HASH_SALT`, `APP_ENCRYPTION_KEY`, `CRON_SECRET` | `wrangler secret put` | `DEPLOY-CLOUDFLARE.md` step 5 |
+| `SITE_URL` | Cloudflare secret | `DEPLOY-CLOUDFLARE-BROWSER.md` Part 4 (links in scheduled emails) |
 | `NEXT_PUBLIC_SITE_URL` | `.env.production` before building | `DEPLOY-CLOUDFLARE.md` "Your own domain" |
 | Stripe **live** keys + webhook secret | `wrangler secret put` | `STRIPE.md` |
 | Amazon SES (email) keys, verified sending domain | `wrangler secret put` | `NOTIFICATIONS.md` |

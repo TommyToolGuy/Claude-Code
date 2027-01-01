@@ -18,16 +18,26 @@ export async function runScheduledJobs() {
   const now = Date.now();
   const out: Record<string, number> = {};
 
+  // Steps 1 and 2 email links, so they need the site's address (SITE_URL on Cloudflare).
+  // If it's missing they wait for the next run instead of sending broken links,
+  // and the other steps still run.
+  let origin: string | null = null;
+  try {
+    origin = await siteOrigin();
+  } catch (e) {
+    console.error("scheduled jobs: skipping offer expiry and reminders:", (e as Error).message);
+    out.skippedNoSiteUrl = 1;
+  }
+
   // 1. Offers past their deadline expire; patients are asked before anyone else gets their details.
-  out.expiredOffers = await expireStaleOffers();
+  out.expiredOffers = origin ? await expireStaleOffers() : 0;
 
   // 2. One reminder to practices whose offer is about to expire.
-  const dueSoon = await db.referralMatch.findMany({
+  const dueSoon = !origin ? [] : await db.referralMatch.findMany({
     where: { status: "OFFERED", reminderSentAt: null, expiresAt: { gt: new Date(now), lt: new Date(now + REMIND_BEFORE_HOURS * 3_600_000) } },
     select: { id: true, dentistId: true, expiresAt: true },
     take: 100,
   });
-  const origin = await siteOrigin();
   for (const m of dueSoon) {
     const hoursLeft = Math.max(1, Math.round((m.expiresAt!.getTime() - now) / 3_600_000));
     await db.$transaction(async (tx) => {

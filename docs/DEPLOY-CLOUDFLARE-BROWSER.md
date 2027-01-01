@@ -58,7 +58,7 @@ The first build takes about 10 minutes. It installs the code, checks the databas
 
 If the build screen didn't let you add variables before the first build, that build fails at the database step. That's fine: add the variables under the Worker's **Settings → Build → Variables and secrets**, then click **Retry build**.
 
-## Part 4: Add the three secret keys for the running site
+## Part 4: Add the secret settings for the running site
 
 The site needs three random keys while it runs. Make each one in your password manager:
 - Use its "generate password" option.
@@ -70,7 +70,10 @@ The site needs three random keys while it runs. Make each one in your password m
    - `APP_ENCRYPTION_KEY`
    - `IP_HASH_SALT`
    - `CRON_SECRET`
-3. Click **Deploy** to apply them.
+3. Add one more **Secret** named `SITE_URL`, with the site's address as the value, for example `https://smile702.<your-name>.workers.dev` (no slash at the end). Later, change it to your own domain. The 15-minute reminder emails use it for their links. Without it, expiring requests and reminders wait, and nothing is sent with a broken link.
+4. Click **Deploy** to apply them.
+
+Use type **Secret** even for `SITE_URL`: plain-text variables added in the dashboard are removed each time a new build deploys.
 
 Never change `APP_ENCRYPTION_KEY` later. If you lose it, every admin has to set up two-step sign-in again.
 
