@@ -156,6 +156,17 @@ await clickSubmit("Approve and publish");
 check("video approved", sql(`select status from practice_videos where id='${vid}'`) === "APPROVED");
 check("approval audited", sql(`select count(*) from audit_logs where action='practice.video_approved' and entity_id='${vid}'`) === "1");
 
+// Test alert button shows what ntfy answered
+if (alerts.length) {
+  await go("/admin/videos");
+  check("alerts panel shows a topic hint, not the topic", (await text()).includes('starts "e2e", ends "st", 8 characters') && !(await text()).includes("e2e-test"));
+  const before = alerts.length;
+  await clickSubmit("Send test alert");
+  check("test alert reaches ntfy", alerts.length === before + 1 && alerts.at(-1).body.title === "Smile 702: test alert");
+  check("test alert result shown", (await text()).includes("ntfy accepted the test alert (HTTP 200)"));
+  check("upload audit records the alert result", sql(`select metadata->>'phoneAlert' from audit_logs where action='practice.video_uploaded' and entity_id='${vid}'`) === "sent");
+}
+
 // ── Public ──
 const anon = await fetch(`${base}/api/videos/${vid}`);
 check("approved video is public", anon.status === 200 && anon.headers.get("content-type") === "video/mp4" && (await anon.arrayBuffer()).byteLength === VIDEO.length);

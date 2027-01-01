@@ -61,11 +61,19 @@ export async function POST(req: Request) {
   });
   for (const w of waiting) await deleteVideo(w.storageKey).catch(() => {});
 
-  const meta = await getRequestMeta();
-  await db.auditLog.create({ data: { actorUserId: user.id, actorRole: "DENTIST", action: "practice.video_uploaded", entityType: "practice_video", entityId: video.id, ipHash: meta.ipHash, metadata: { dentistId, sizeBytes: size } } });
-
   const alert = await sendReviewAlert(`${await siteOrigin()}/admin/videos/${video.id}`);
-  if (alert === "failed") console.error("ntfy alert failed for video", video.id);
+  const meta = await getRequestMeta();
+  await db.auditLog.create({
+    data: {
+      actorUserId: user.id,
+      actorRole: "DENTIST",
+      action: "practice.video_uploaded",
+      entityType: "practice_video",
+      entityId: video.id,
+      ipHash: meta.ipHash,
+      metadata: { dentistId, sizeBytes: size, phoneAlert: alert.status, ...("httpStatus" in alert && alert.httpStatus ? { ntfyStatus: alert.httpStatus } : {}) },
+    },
+  });
 
   return NextResponse.json({ ok: true, id: video.id });
 }

@@ -2,6 +2,9 @@ import Link from "next/link";
 import { Clapperboard } from "lucide-react";
 import { EmptyState, PageHeader, Panel, formatDateTime } from "@/components/portal/ui";
 import { StatusText } from "@/components/admin/list";
+import { ActionForm } from "@/components/forms/action-form";
+import { NTFY_TOPIC_RULE, topicHint } from "@/server/videos";
+import { testPhoneAlertAction } from "../actions";
 import { requireAdmin } from "@/server/auth/session";
 import { getDb } from "@/server/db";
 
@@ -34,6 +37,23 @@ export default async function AdminVideosPage() {
             ))}
           </ul>
         )}
+      </Panel>
+      <Panel title="Phone alerts" description="New uploads send an alert through ntfy. Send a test to check your phone gets it.">
+        <p className="mb-4 text-sm">
+          {(() => {
+            const topic = process.env.NTFY_TOPIC?.trim();
+            if (!topic) return <span className="text-danger">NTFY_TOPIC isn&apos;t set, so no alerts are sent.</span>;
+            return (
+              <>
+                Topic {topicHint(topic)}
+                {!NTFY_TOPIC_RULE.test(topic) && <span className="text-danger"> (not a valid ntfy topic: use only letters, numbers, - and _)</span>}
+                {" · "}server {(process.env.NTFY_SERVER?.trim() || "https://ntfy.sh").replace(/^https?:\/\//, "")}
+                {process.env.NTFY_TOKEN?.trim() ? " · with access token" : ""}
+              </>
+            );
+          })()}
+        </p>
+        <ActionForm action={testPhoneAlertAction} submitLabel="Send test alert" submitVariant="outline" />
       </Panel>
       {recent.length > 0 && (
         <Panel title="Recently reviewed">

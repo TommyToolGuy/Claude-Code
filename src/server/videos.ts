@@ -36,29 +36,52 @@ export async function getApprovedVideo(dentistId: string) {
  * Settings (Cloudflare secrets): NTFY_TOPIC (required to send), NTFY_SERVER
  * (default https://ntfy.sh), NTFY_TOKEN (optional access token).
  */
-export async function sendReviewAlert(reviewUrl: string): Promise<"sent" | "not_configured" | "failed"> {
+export type AlertResult =
+  | { status: "sent"; httpStatus: number }
+  | { status: "not_configured" | "bad_topic"; detail: string }
+  | { status: "failed"; httpStatus?: number; detail: string };
+
+/** ntfy topic names: letters, numbers, - and _, up to 64 characters. */
+export const NTFY_TOPIC_RULE = /^[A-Za-z0-9_-]{1,64}$/;
+
+/** A hint an admin can compare with the phone app, without showing the whole topic. */
+export function topicHint(topic: string) {
+  return topic.length <= 6 ? `${topic.length} characters` : `starts "${topic.slice(0, 3)}", ends "${topic.slice(-2)}", ${topic.length} characters`;
+}
+
+export async function sendNtfy(msg: { title: string; message: string; url: string; label: string }): Promise<AlertResult> {
   const topic = process.env.NTFY_TOPIC?.trim();
-  if (!topic) return "not_configured";
+  if (!topic) return { status: "not_configured", detail: "NTFY_TOPIC isn't set for the running site." };
+  if (!NTFY_TOPIC_RULE.test(topic))
+    return { status: "bad_topic", detail: `The NTFY_TOPIC value isn't a valid ntfy topic (${topicHint(topic)}). Use only letters, numbers, - and _, up to 64 characters.` };
   const server = (process.env.NTFY_SERVER?.trim() || "https://ntfy.sh").replace(/\/$/, "");
   const headers: Record<string, string> = { "Content-Type": "application/json" };
-  if (process.env.NTFY_TOKEN) headers.Authorization = `Bearer ${process.env.NTFY_TOKEN.trim()}`;
+  if (process.env.NTFY_TOKEN?.trim()) headers.Authorization = `Bearer ${process.env.NTFY_TOKEN.trim()}`;
   try {
     const res = await fetch(server + "/", {
       method: "POST",
       headers,
       body: JSON.stringify({
         topic,
-        title: "Smile 702: video to review",
-        message: "A practice uploaded an intro video. Tap to watch and approve it.",
+        title: msg.title,
+        message: msg.message,
         tags: ["movie_camera"],
         priority: 4,
-        click: reviewUrl,
-        actions: [{ action: "view", label: "Review video", url: reviewUrl, clear: true }],
+        click: msg.url,
+        actions: [{ action: "view", label: msg.label, url: msg.url, clear: true }],
       }),
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.timeout(8000),
     });
-    return res.ok ? "sent" : "failed";
-  } catch {
-    return "failed";
+    if (res.ok) return { status: "sent", httpStatus: res.status };
+    const body = (await res.text().catch(() => "")).slice(0, 300);
+    console.error("ntfy refused the alert", res.status, body);
+    return { status: "failed", httpStatus: res.status, detail: body || res.statusText };
+  } catch (e) {
+    console.error("ntfy alert failed", e);
+    return { status: "failed", detail: (e as Error).message || "Couldn't reach the ntfy server." };
   }
+}
+
+export function sendReviewAlert(reviewUrl: string) {
+  return sendNtfy({ title: "Smile 702: video to review", message: "A practice uploaded an intro video. Tap to watch and approve it.", url: reviewUrl, label: "Review video" });
 }

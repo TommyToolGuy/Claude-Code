@@ -13,6 +13,7 @@ import { afterOfferClosed, erasePatient, offerBackup } from "@/server/referral-f
 import { deliverSoon, practiceMessages, queueMessages } from "@/server/notify";
 import { siteOrigin } from "@/server/site";
 import { deleteVideo } from "@/server/video-storage";
+import { sendNtfy } from "@/server/videos";
 import type { TemplateName } from "@/lib/notification-templates";
 import { passwordSchema } from "@/lib/dentist-forms";
 import { formObject, invalid, type FormState } from "@/lib/form-state";
@@ -277,6 +278,17 @@ export async function reviewVideoAction(_prev: FormState, data: FormData): Promi
   await audit(admin, decision.data === "approve" ? "practice.video_approved" : "practice.video_rejected", "practice_video", v.id, { dentistId: v.dentistId, note });
   revalidatePath("/admin", "layout");
   return { ok: true, message: decision.data === "approve" ? "Approved. It's live on the practice's profile." : "Rejected. The practice can see your reason." };
+}
+
+/** Sends a test phone alert and shows exactly what ntfy answered. */
+export async function testPhoneAlertAction(): Promise<FormState> {
+  const admin = await guard("dentists.manage");
+  if (!admin) return DENIED;
+  const r = await sendNtfy({ title: "Smile 702: test alert", message: "Phone alerts are working. Tap to open the video queue.", url: `${await siteOrigin()}/admin/videos`, label: "Open queue" });
+  await audit(admin, "alerts.test_sent", "ntfy", null, { status: r.status, ...("httpStatus" in r && r.httpStatus ? { httpStatus: r.httpStatus } : {}) });
+  if (r.status === "sent") return { ok: true, message: `ntfy accepted the test alert (HTTP ${r.httpStatus}). If your phone shows nothing, the topic in the app doesn't match NTFY_TOPIC.` };
+  if (r.status === "failed") return { ok: false, error: `ntfy didn't accept it${r.httpStatus ? ` (HTTP ${r.httpStatus})` : ""}: ${r.detail}` };
+  return { ok: false, error: r.detail };
 }
 
 // ───────────── Referrals ─────────────
